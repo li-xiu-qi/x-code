@@ -5,6 +5,8 @@
 
 # Installation
 
+> Build X Code using the [quick start](./quickstart.md) and launch `x-code`. Legacy releases still use `step` and the original filenames. For the current npm source install use `npm uninstall -g x-code`.
+
 > If you already have another AI agent at hand, [`skills/step-code-install/`](../../skills/step-code-install/SKILL.md) is an install-instructions skill: point your agent at it and it can carry out the steps on this page for you.
 
 ## Requirements
@@ -26,13 +28,13 @@ All artifacts are hosted on GitHub Releases; they do not go through the npm publ
 
 ## Standalone executable (no Node required)
 
-Download the platform-specific artifact from [Releases](https://github.com/li-xiu-qi/Step-Code-Community/releases/latest) (these links always point to the latest Release):
+Download the platform-specific artifact from [Releases](https://github.com/li-xiu-qi/x-code/releases/latest) (these links always point to the latest Release):
 
 | Platform | Download |
 |----------|----------|
-| Windows x64 | [step-code-win32-x64.exe](https://github.com/li-xiu-qi/Step-Code-Community/releases/latest/download/step-code-win32-x64.exe) |
-| macOS Apple Silicon | [step-code-darwin-arm64](https://github.com/li-xiu-qi/Step-Code-Community/releases/latest/download/step-code-darwin-arm64) |
-| Linux x64 | [step-code-linux-x64](https://github.com/li-xiu-qi/Step-Code-Community/releases/latest/download/step-code-linux-x64) |
+| Windows x64 | [step-code-win32-x64.exe](https://github.com/li-xiu-qi/x-code/releases/latest/download/step-code-win32-x64.exe) |
+| macOS Apple Silicon | [step-code-darwin-arm64](https://github.com/li-xiu-qi/x-code/releases/latest/download/step-code-darwin-arm64) |
+| Linux x64 | [step-code-linux-x64](https://github.com/li-xiu-qi/x-code/releases/latest/download/step-code-linux-x64) |
 
 Each artifact comes with a same-name `.sha256` checksum file (append `.sha256` to the same path). After downloading, rename it to `step` (or `step.exe` on Windows) and place it on your PATH.
 
@@ -49,8 +51,8 @@ xattr -d com.apple.quarantine step 2>/dev/null || true
 One command installs the latest version (a permalink that always resolves to the latest Release's tarball):
 
 ```bash
-npm i -g https://github.com/li-xiu-qi/Step-Code-Community/releases/latest/download/step-code.tgz
-step-code --version
+npm i -g https://github.com/li-xiu-qi/x-code/releases/latest/download/step-code.tgz
+x-code --version
 ```
 
 The tarball includes a pre-built `dist/`. `npm i -g <url>` only unpacks it and links `bin.step`—**nothing is compiled on your machine, and no dependencies are fetched.**
@@ -58,7 +60,7 @@ The tarball includes a pre-built `dist/`. `npm i -g <url>` only unpacks it and l
 To pin a specific version for reproducible installs, use that tag's versioned asset instead, e.g.:
 
 ```bash
-npm i -g https://github.com/li-xiu-qi/Step-Code-Community/releases/download/v0.1.2/step-code-0.1.2.tgz
+npm i -g https://github.com/li-xiu-qi/x-code/releases/download/v0.1.2/step-code-0.1.2.tgz
 ```
 
 ## npm install source branch (follow main)
@@ -66,8 +68,8 @@ npm i -g https://github.com/li-xiu-qi/Step-Code-Community/releases/download/v0.1
 Install directly from the development branch to get the latest code at the moment:
 
 ```bash
-npm i -g github:li-xiu-qi/Step-Code-Community#step-code-community
-step-code --version
+npm i -g github:li-xiu-qi/x-code#step-code-community
+x-code --version
 ```
 
 npm clones the repo, installs build dependencies, and then compiles `dist/` on your machine via the `prepare` hook. The trade-off is speed, and build dependencies remain in the global install directory. Measured on 2026-08-02 with Windows + npm and a local git source: about 1 minute, installing 285 packages.
@@ -76,21 +78,21 @@ This path resolves dependencies via npm's own logic, not the repository's pnpm l
 
 ## Install from source
 
-The current `step-code-community branch is iterating quickly, and releases may not catch up to the latest code. To get the newest features, build from source:
+The current `step-code-community` branch is iterating quickly, and releases may not catch up to the latest code. To get the newest features, build from source:
 
 ```bash
-git clone -b step-code-community https://github.com/li-xiu-qi/Step-Code-Community.git
-cd Step-Code-Community
+git clone -b step-code-community https://github.com/li-xiu-qi/x-code.git
+cd x-code
 pnpm install
 pnpm build        # tsc compiles to dist/
 pnpm test         # vitest unit tests (optional, verifies the environment works)
 ```
 
-After building, run with `node dist/main.js`. To register `step` as a global command:
+After building, run with `node dist/main.js`. To register `x-code` as a global command:
 
 ```bash
 pnpm link --global
-step
+x-code
 ```
 
 To use a stable branch, switch manually:
@@ -117,8 +119,8 @@ Download the new version and overwrite the file in place.
 Re-run the original install command; npm re-resolves the URL or git reference and overwrites the existing installation:
 
 ```bash
-npm i -g https://github.com/li-xiu-qi/Step-Code-Community/releases/latest/download/step-code.tgz  # latest Release tarball
-npm i -g github:li-xiu-qi/Step-Code-Community#step-code-community                                  # source branch
+npm i -g https://github.com/li-xiu-qi/x-code/releases/latest/download/step-code.tgz  # latest Release tarball
+npm i -g github:li-xiu-qi/x-code#step-code-community                                  # source branch
 ```
 
 `npm update -g step-code` does not work for these variants—it targets registry packages, while the sources here are git references or URLs.
@@ -149,7 +151,7 @@ npm uninstall -g step-code
 ### Source install
 
 ```bash
-cd Step-Code-Community
+cd x-code
 pnpm unlink --global   # removes the global step-code command
 ```
 
@@ -159,7 +161,7 @@ Configuration, session records, and other data live in `~/.step-code/`. The unin
 
 **`step` command not found**: for npm global installs, check whether the `npm bin -g` directory is on PATH; for source installs, check `pnpm bin --global`. Add the corresponding directory to PATH and restart the terminal.
 
-**Not sure which version is running**: `step-code --version` outputs something like `0.1.0 (a1b2c3d 2026-08-03T02:46Z)`, where the parenthesized part is the commit and build timestamp at build time. The version number changes once per release cycle, while the build identifier changes on every build—only by combining both can you uniquely identify a specific artifact. A `+dirty` suffix after the commit means the artifact was built from a workspace with uncommitted changes and does not correspond to any commit. If only the version number is present with no parenthesized part, it means git information was unavailable at build time (e.g. built from a tarball).
+**Not sure which version is running**: `x-code --version` outputs something like `0.1.0 (a1b2c3d 2026-08-03T02:46Z)`, where the parenthesized part is the commit and build timestamp at build time. The version number changes once per release cycle, while the build identifier changes on every build—only by combining both can you uniquely identify a specific artifact. A `+dirty` suffix after the commit means the artifact was built from a workspace with uncommitted changes and does not correspond to any commit. If only the version number is present with no parenthesized part, it means git information was unavailable at build time (e.g. built from a tarball).
 
 **`bash` tool reports "no usable shell interpreter" on Windows**: none of Git Bash, WSL, busybox, or PowerShell was detected. Installing [Git for Windows](https://git-scm.com/download/win) is the easiest fix; if it is already installed but in a non-standard location, set the `STEP_SHELL_PATH` environment variable to the absolute path of `bash.exe`.
 

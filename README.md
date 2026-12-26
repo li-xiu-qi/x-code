@@ -1,55 +1,70 @@
 <p align="center">
-  <a href="./README.md">English</a> |
-  <a href="./README_CN.md">简体中文</a>
+  <img src="./docs/assets/x-code.svg" width="88" height="88" alt="X Code">
+</p>
+<h1 align="center">X Code</h1>
+<p align="center"><strong>Fix the code. Explain the change. Stay in one terminal.</strong></p>
+<p align="center">
+  <a href="./README.md">English</a> · <a href="./README_CN.md">简体中文</a>
+</p>
+<p align="center">
+  <a href="https://github.com/li-xiu-qi/x-code/actions/workflows/test.yml"><img src="https://github.com/li-xiu-qi/x-code/actions/workflows/test.yml/badge.svg" alt="CI"></a>
+  <a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-54e4ba" alt="MIT"></a>
+  <img src="https://img.shields.io/badge/Node.js-22%2B-374151" alt="Node.js 22+">
 </p>
 
-> [!IMPORTANT]
-> **Unofficial — a community-driven exploration.** Step Code Community is a CLI explored independently by community contributors.
+X Code is an AI assistant for your terminal or ACP client. It can read project files, edit code, run tests and write documentation from the same evidence. Choose a model, control approvals and resume work later.
 
-# Step Code Community
+## From a bug report to a release note
 
-[![CI](https://github.com/li-xiu-qi/Step-Code-Community/actions/workflows/test.yml/badge.svg?branch=step-code-community)](https://github.com/li-xiu-qi/Step-Code-Community/actions/workflows/test.yml)
+A customer reports that an exported spreadsheet turns the identifier 0012 into 12. Here is one way to split the work.
 
-A terminal coding agent CLI, with StepFun's **Step model family** as the primary target and **pi-tui** for the UI. The model layer speaks three protocols—Anthropic Messages, OpenAI Chat Completions, and OpenAI Responses—so any compatible provider works out of the box; Step is the best-tested and default path.
+| Mode | Example prompt | What to check |
+| --- | --- | --- |
+| Code · `code` | Reproduce the export with 0012. Write a failing test before fixing it. | The test goes from red to green. Amounts still export as numbers. |
+| Writing · `writing` | Use those tests to write a release note. Tell customers what to export again. | Name the affected column. Avoid promising that downloaded files will repair themselves. |
 
-> This repository is a community-maintained independent line of Step Code, derived from the official project's `step-code-explore` branch. Upstream: [stepfun-ai/Step-Code](https://github.com/stepfun-ai/Step-Code).
+In ACP clients with a mode picker, switch between turns to keep the conversation and permissions. You can also launch either mode separately in a terminal. Start a new session for a clean history.
 
-## What it is
+## Run the current version
 
-Step Code is a terminal coding agent CLI built around an agent loop: the model uses tools to read and write real files and run real commands, results are fed back, and the loop continues until the task is done. It is built with **pi-tui** and targets **StepFun's Step model family** as the primary path, while also supporting any compatible provider through three open protocols (Anthropic Messages, OpenAI Chat Completions, OpenAI Responses).
-
-Key capabilities:
-- **Permission tiers + plan mode**: enforce "say what you'll change before changing it"
-- **Sub-agents and JS dynamic workflows**: split large tasks and run them in parallel
-- **Autonomous goals**: keep driving one objective across turns
-- **Memory observation pool (/memory)**: the agent records observed preferences and conventions into plain markdown directories (global + project); observations stay inert until your review promotes them into your rules. Off by default
-- **Team mode (/team)**: parallel multi-mission repo changes — git worktree isolation, mutually exclusive write scopes, system-enforced dependency gating, and a five-gate reviewed merge; cross-repo supported
-- **Context compaction + session persistence**: resume days later with full history
-- **Skills, plugins, and MCP**: lazily loaded external capabilities on demand
-- **Background execution**: long commands and entire sub-agents can be moved to the background
-- **Media degradation on all providers**: when an image limit is hit, the most recent N images are kept and older ones replaced with placeholders, with consistent behavior across anthropic / openai / openai_responses
-- **Image paste and path readback**: Alt+V pastes from the clipboard; read_media reads images by path and supports probe-based chunk planning
-- **Thinking visibility**: the thinking process is rendered in the TUI — streaming preview while running, a collapsed block when done; when the model returns only a thinking signature with no visible text, the status line still shows "thinking…", so a long silence is distinguishable from a stuck request
-
-## Quick start
-
-Requires Node.js >= 22 (not needed if you use the standalone executable).
+Use Git, Node.js 22+ and pnpm 11. Build from source for the features on this page. Older [releases](https://github.com/li-xiu-qi/x-code/releases) use legacy commands and may lack these features.
 
 ```bash
-npm i -g https://github.com/li-xiu-qi/Step-Code-Community/releases/latest/download/step-code.tgz
-export STEP_CODE_API_KEY=<your-key>
-step
+git clone https://github.com/li-xiu-qi/x-code.git
+cd x-code
+pnpm install --frozen-lockfile
+pnpm build
+node dist/main.js --help
 ```
 
-That installs a pre-built package: nothing is compiled locally and no dependencies are fetched, and the link always points to the latest Release. Without Node, grab the standalone executable for your platform (Windows / macOS / Linux) from [Releases](https://github.com/li-xiu-qi/Step-Code-Community/releases/latest); to modify the code, install from source instead.
+If you see `Usage: x-code [options]`, the CLI is ready. Help runs without a key. Conversations require a configured provider and may incur charges. Follow the [quick start](./docs/en/quickstart.md) or [configure another provider](./docs/en/configuration.md).
 
-See [Quick start](./docs/en/quickstart.md) for installation and configuration details, and [Installation](./docs/en/installation.md) for the trade-offs between the four installation methods.
+```bash
+node dist/main.js --mode code
+node dist/main.js --mode writing
+```
 
-If you already have another AI agent at hand, [`skills/step-code-install/`](./skills/step-code-install/SKILL.md) is an install-instructions skill: clone the repo, point your agent at it, and it will know how to build, where to put the API key, and what to check when the build fails.
+Run `pnpm link --global` in the source directory to use `x-code` from your own project. Code mode is the default. Use `x-code --resume` to pick a conversation or `x-code --fork <id>` to try another approach in a copy.
+
+## Connect an ACP client
+
+Use `x-code` as the command and `["--acp", "--acp-manual", "--mode", "code"]` as arguments. Manual mode requires client approval for writes and shell commands. Without a global link, use `node` and prepend the absolute path to `dist/main.js` to the arguments.
+
+| Send as a separate message | Effect |
+| --- | --- |
+| `X Code tasks` | Read saved tasks and dependencies locally without a model call. |
+| `X Code depth high` | Ask for a more thorough check through prompt instructions only. |
+| `X Code effort high` | Request high reasoning effort on providers that advertise support. |
+
+Clients can also set `work_mode`, `work_depth` and `thought_level` via `session/set_config_option`. Available controls vary by client.
+
+## Data and permissions
+
+- **Local storage** — Settings and sessions still live under `~/.step-code/`. ACP task lists persist across restarts and are independent in forks.
+- **Model requests** — Prompts, history and tool results may reach the selected provider. Switching models can carry history over. Resume blocks sending if a saved route no longer matches. Older sessions may lack a saved route.
+- **Delegation** — `spawn_agent` delegates work. External assistants use their own CLI accounts and services. Review the material before approving. Background tracking requires the `stepCodeHostWork` client extension.
 
 ## Documentation
-
-English documentation lives under [`docs/en/`](./docs/en/); the Chinese originals under [`docs/`](./docs/) are the source of truth.
 
 | Document | Contents |
 |----------|----------|
@@ -64,18 +79,10 @@ English documentation lives under [`docs/en/`](./docs/en/); the Chinese original
 | [Hooks](./docs/en/hooks.md) | Running shell commands at five lifecycle events |
 | [AGENTS.md](./docs/en/agents-md.md) | How project conventions are loaded, overridden, and sourced |
 
-## Development
+## Contributing
 
-Source layers: `config` → `provider` → `tools` → `agent` (the loop) → `tui-pi` (pi-tui) → `cli.ts` (entry); `main.ts` is only the bin bootstrap (sets NODE_ENV, then loads cli.js).
+Run `pnpm typecheck` and `pnpm test`. See the [contribution guide](./CONTRIBUTING.md) and [engineering conventions](./AGENTS.md).
 
-```bash
-pnpm dev          # run directly with tsx, for interactive development
-pnpm typecheck    # tsc in strict mode
-pnpm test         # vitest
-```
+## Credits and license
 
-CI runs typecheck, build, and test on Ubuntu, Windows, and macOS. Development conventions and the rules for model integration are in [`AGENTS.md`](./AGENTS.md); the contribution process is in [`CONTRIBUTING.md`](./CONTRIBUTING.md).
-
-## License
-
-MIT, see [`LICENSE`](./LICENSE).
+X Code is independently maintained, based on the `step-code-explore` branch of [Step Code](https://github.com/stepfun-ai/Step-Code). The terminal UI uses pi-tui. This project is unaffiliated with Apple Xcode. [MIT license](./LICENSE).

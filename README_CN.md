@@ -1,51 +1,68 @@
 <p align="center">
-  <a href="./README.md">English</a> |
-  <a href="./README_CN.md">简体中文</a>
+  <img src="./docs/assets/x-code.svg" width="88" height="88" alt="X Code">
+</p>
+<h1 align="center">X Code</h1>
+<p align="center"><strong>在终端里改代码，也把改动写给人看。</strong></p>
+<p align="center">
+  <a href="./README.md">English</a> · <a href="./README_CN.md">简体中文</a>
+</p>
+<p align="center">
+  <a href="https://github.com/li-xiu-qi/x-code/actions/workflows/test.yml"><img src="https://github.com/li-xiu-qi/x-code/actions/workflows/test.yml/badge.svg" alt="CI"></a>
+  <a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-54e4ba" alt="MIT"></a>
+  <img src="https://img.shields.io/badge/Node.js-22%2B-374151" alt="Node.js 22+">
 </p>
 
-> [!IMPORTANT]
-> **非官方 —— 社区自主探索的 CLI。** Step Code 由社区贡献者自主探索实现。
+X Code 是一个可在终端或 ACP 客户端中使用的 AI 助手。它能读项目文件、修改代码、运行测试，也能根据同一份材料写文档。你可以指定模型，决定哪些操作需要批准，并在下次打开项目时继续工作。
 
-# Step Code
+## 从一次修复到一条更新说明
 
-[![CI](https://github.com/li-xiu-qi/Step-Code-Community/actions/workflows/test.yml/badge.svg?branch=step-code-community)](https://github.com/li-xiu-qi/Step-Code-Community/actions/workflows/test.yml)
+假设一位用户反馈，导出的表格里，编号 0012 变成了 12。你可以这样安排工作。
 
-终端里的编码 agent CLI，阶跃星辰 **Step 系列模型**为主要适配目标，UI 层用 **pi-tui**。模型接入层支持三种协议（Anthropic Messages、OpenAI Chat Completions、OpenAI Responses），任何兼容的模型都能直接接入；Step 是默认且经过最充分验证的目标。
+| 阶段 | 给 X Code 的指令示例 | 你要检查的结果 |
+| --- | --- | --- |
+| 编程 · `code` | 用 0012 复现导出问题。先写一个会失败的测试，再修复。 | 测试确实从失败变为通过，金额列仍按数字导出。 |
+| 写作 · `writing` | 根据刚才的测试写一条更新说明。告诉用户哪些文件要重新导出。 | 说清受影响的列，别承诺自动修复已经下载的文件。 |
 
-> 本仓库是社区独立维护的 Step Code 版本，源自官方项目 `step-code-explore` 分支的探索。上游：[stepfun-ai/Step-Code](https://github.com/stepfun-ai/Step-Code)。
+在支持模式切换的 ACP 客户端里，两轮之间可以直接切换，保留上下文和权限。终端也可以单独启动任一模式。要隔离已有对话，请新建会话。
 
-## 它是什么
+## 运行当前版本
 
-Step Code 是一个终端编码 agent CLI，核心是一个 agent 主循环：模型通过工具直接读写真实文件、执行真实命令，结果回灌给模型继续推进，直到任务完成。它用 **pi-tui** 构建 UI，以阶跃星辰 **Step 系列模型**为主要适配目标，同时通过三种开放协议（Anthropic Messages、OpenAI Chat Completions、OpenAI Responses）支持任何兼容的模型接入。
-
-核心能力：
-- **三档权限 + 计划模式**：管住「改什么之前先说清楚」
-- **子 agent 与 JS 动态工作流**：大任务拆开并行执行
-- **自主目标**：跨回合持续推进同一个目标
-- **记忆观察池（/memory）**：agent 把观察到的偏好与约定沉淀到纯 markdown 目录（全局 + 项目两层）；观察不直接生效，经你回顾确认后才晋升进规范层。默认关闭
-- **团队模式（/team）**：多任务并行改代码库——git worktree 隔离 + 文件范围互斥 + 依赖系统门控 + 五道门审阅收编，支持跨仓
-- **上下文压缩 + 会话持久化**：历史完整保留，数天后仍可续接
-- **技能、插件与 MCP**：外部能力按需懒加载
-- **后台执行**：长命令与整个子 agent 都可转后台运行
-- **媒体降级全通道**：图片超限时自动保留最近 N 张重试，anthropic / openai / openai_responses 三协议行为一致
-- **图片粘贴与路径回读**：Alt+V 从剪贴板粘贴图片，read_media 支持按路径直读与 probe 分块规划
-- **思考过程呈现**：模型的思考过程在 TUI 中呈现——流式期暗色滚动预览、完成后折叠块；模型只回思考签名、不回思考正文时，状态行仍显示「思考中…」，把长时间静默与请求卡死区分开
-
-## 快速上手
-
-需要 Node.js >= 22（用单文件可执行版则不需要 Node）。
+准备 Git、Node.js 22 或更高版本和 pnpm 11。以下步骤从源码启动。旧版 [Releases](https://github.com/li-xiu-qi/x-code/releases) 使用原命令，可能缺少本页的功能。
 
 ```bash
-npm i -g https://github.com/li-xiu-qi/Step-Code-Community/releases/latest/download/step-code.tgz
-export STEP_CODE_API_KEY=<your-key>
-step
+git clone https://github.com/li-xiu-qi/x-code.git
+cd x-code
+pnpm install --frozen-lockfile
+pnpm build
+node dist/main.js --help
 ```
 
-装的是预编译好的包，不在本机编译、不拉依赖；链接始终指向最新 Release。不想装 Node 就从 [Releases](https://github.com/li-xiu-qi/Step-Code-Community/releases/latest) 下对应平台的单文件可执行（Windows / macOS / Linux）；要改代码请走源码安装。
+看到 `Usage: x-code [options]` 就说明命令行可以启动。这一步无需模型密钥。实际对话需要配置模型服务，可能产生费用。先按[快速开始](./docs/zh/quickstart.md)配置密钥，或在[配置参考](./docs/zh/configuration.md)中选择其他渠道。
 
-更细的安装与配置见[快速开始](./docs/zh/quickstart.md)，四种安装方式的取舍见[安装](./docs/zh/installation.md)。
+```bash
+node dist/main.js --mode code
+node dist/main.js --mode writing
+```
 
-如果你手上已经有别的 AI agent，仓库里的 [`skills/step-code-install/`](./skills/step-code-install/SKILL.md) 是一份安装说明技能：clone 后让你的 agent 读它，它就知道怎么装、怎么配 key、装不上时怎么排查。
+在源码目录执行 `pnpm link --global` 后，就能在目标项目中运行 `x-code`。默认进入编程模式。用 `x-code --resume` 选择历史会话，或用 `x-code --fork <id>` 在副本中尝试另一种方案。
+
+## 在 ACP 客户端中使用
+
+将启动命令设为 `x-code`，参数设为 `["--acp", "--acp-manual", "--mode", "code"]`。手动模式下，写入和命令执行需要客户端批准。若未配置全局命令，改用 `node`，将 `dist/main.js` 的绝对路径放在参数首位。
+
+| 在会话中单独发送 | 效果 |
+| --- | --- |
+| `X Code tasks` | 本地查看已登记的清单和依赖，不调用模型。 |
+| `X Code depth high` | 要求助手深入核查，只调整提示词。 |
+| `X Code effort high` | 请求模型使用高推理档位，仅适用于声明支持该档位的渠道。 |
+
+客户端还可以通过 `session/set_config_option` 设置 `work_mode`、`work_depth` 和 `thought_level`。不同客户端展示的控件可能不同。
+
+## 数据与权限
+
+- **本机保存**　沿用 `~/.step-code/` 配置和会话目录。ACP 清单随会话保存，分支独立修改。
+- **模型请求**　问题、上下文和工具读取的材料可能发送给所选服务。主动切换模型可能带上已有历史。恢复时若已记录的渠道与当前配置不符，X Code 会阻止续发。老会话可能没有渠道记录。
+- **子任务**　`spawn_agent` 可以委派任务。选择外部助手会使用对应 CLI 的账号和服务，发送前请检查材料。后台跟踪需要客户端支持 `stepCodeHostWork`。
 
 ## 文档
 
@@ -62,18 +79,10 @@ step
 | [hooks 机制](./docs/zh/hooks.md) | 五个生命周期事件点执行 shell 命令 |
 | [AGENTS.md 机制](./docs/zh/agents-md.md) | 项目规范怎么加载、覆盖、自定义来源 |
 
-## 开发
+## 参与开发
 
-源码分层：`config` → `provider` → `tools` → `agent`（循环）→ `tui-pi`（pi-tui）→ `cli.ts`（入口）；`main.ts` 只是 bin 引导（先设 NODE_ENV 再加载 cli.js）。
+运行 `pnpm typecheck` 和 `pnpm test`。提交前阅读[贡献指南](./CONTRIBUTING.md)和[工程约定](./AGENTS.md)。
 
-```bash
-pnpm dev          # tsx 直接跑，交互式开发
-pnpm typecheck    # tsc 严格模式
-pnpm test         # vitest
-```
+## 来源与许可
 
-CI 在 Ubuntu、Windows、macOS 三平台运行 typecheck、build 与 test。开发约定与模型接入铁律见 [`AGENTS.md`](./AGENTS.md)，贡献流程见 [`CONTRIBUTING.md`](./CONTRIBUTING.md)。
-
-## 许可证
-
-MIT，详见 [`LICENSE`](./LICENSE)。
+X Code 独立维护，源自 [Step Code](https://github.com/stepfun-ai/Step-Code) 的 `step-code-explore` 分支，终端界面使用 pi-tui。与 Apple Xcode 无关。采用 [MIT 许可证](./LICENSE)。

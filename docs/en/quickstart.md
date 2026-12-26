@@ -5,27 +5,20 @@
 
 # Quick start
 
-By the end of this page you will have installed step-code, configured an API key, and completed your first conversation.
+## 1. Install the current source
 
-## 1. Install
-
-The fastest path (requires Node.js >= 22):
+Use Git, Node.js 22+ and pnpm 11. Older downloads use legacy commands. Build the default branch to get the current X Code.
 
 ```bash
-npm i -g https://github.com/li-xiu-qi/Step-Code-Community/releases/latest/download/step-code.tgz
-```
-
-This installs a pre-built package: nothing is compiled locally and no dependencies are fetched, and the link always points to the latest Release. Without a Node environment, download the standalone executable for your platform from [Releases](https://github.com/li-xiu-qi/Step-Code-Community/releases/latest). To contribute, clone the repository and build it yourself:
-
-```bash
-git clone https://github.com/li-xiu-qi/Step-Code-Community.git
-cd Step-Code-Community
-pnpm install
+git clone https://github.com/li-xiu-qi/x-code.git
+cd x-code
+pnpm install --frozen-lockfile
 pnpm build
-pnpm link --global   # afterwards you can use the step-code command directly
+node dist/main.js --help
+pnpm link --global
 ```
 
-For the trade-offs between the four installation methods, plus upgrading, uninstalling, and troubleshooting, see [Installation](./installation.md).
+Look for `Usage: x-code [options]`. This check needs no key. Global linking is optional. Without it, run `node dist/main.js` from the source directory instead of `x-code` below. See [installation](./installation.md) for upgrades and removal.
 
 ## 2. Configure the API key
 
@@ -33,7 +26,7 @@ Get an API key for the Step models from the [StepFun open platform](https://plat
 
 ```bash
 # Option 1: environment variable
-export STEP_CODE_API_KEY=<your-key>
+export STEP_CODE_API_KEY='your-key'
 
 # Option 2: write it into ~/.step-code/config.toml
 #   [providers.stepfun]
@@ -44,7 +37,7 @@ export STEP_CODE_API_KEY=<your-key>
 ## 3. First conversation
 
 ```bash
-step
+x-code
 ```
 
 Once the interactive interface opens, type natural language directly, for example:
@@ -60,10 +53,10 @@ Before writing files or running commands, a confirmation prompt appears (this is
 ## 4. Common operations
 
 ```bash
-step-code -p "find all TODOs under src"   # non-interactive: print the result and exit
-step-code --continue                      # resume the previous session
-step-code --resume                        # open the session picker
-step-code --mode writing                  # start in writing mode (default is code mode)
+x-code -p "find all TODOs under src"   # non-interactive: print the result and exit
+x-code --continue                      # resume the previous session
+x-code --resume                        # open the session picker
+x-code --mode writing                  # start in writing mode (default is code mode)
 ```
 
 Inside the interactive interface:

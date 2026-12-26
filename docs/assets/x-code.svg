@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-labelledby="title">
+  <title id="title">X Code</title>
+  <rect x="2" y="2" width="124" height="124" rx="30" fill="#111827"/>
+  <path fill="#F6F7FB" d="M15 30h22l26 34-26 34H15l26-34z"/>
+  <path fill="#54E4BA" d="M93 30h22L89 64l13 17H80L67 64z"/>
+  <path fill="#54E4BA" d="M72 87h40v11H72z"/>
+</svg>

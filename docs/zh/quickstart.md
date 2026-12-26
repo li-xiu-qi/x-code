@@ -1,36 +1,29 @@
 # 快速开始
 
-读完本页你能完成：安装 step-code、配置 API key、跑通第一次对话。
+## 1. 安装当前源码
 
-## 1. 安装
-
-最快的方式（需要 Node.js >= 22）：
+准备 Git、Node.js 22+ 和 pnpm 11。旧版下载仍使用原命令。要使用当前 X Code，请从默认分支构建。
 
 ```bash
-npm i -g https://github.com/li-xiu-qi/Step-Code-Community/releases/latest/download/step-code.tgz
-```
-
-装的是预编译好的包，不在本机编译、不拉依赖；链接始终指向最新 Release。没有 Node 环境可从 [Releases](https://github.com/li-xiu-qi/Step-Code-Community/releases/latest) 直接下载对应平台的单文件可执行；要参与开发则克隆仓库自行构建：
-
-```bash
-git clone https://github.com/li-xiu-qi/Step-Code-Community.git
-cd Step-Code-Community
-pnpm install
+git clone https://github.com/li-xiu-qi/x-code.git
+cd x-code
+pnpm install --frozen-lockfile
 pnpm build
-pnpm link --global   # 之后可直接用 step 命令
+node dist/main.js --help
+pnpm link --global
 ```
 
-四种安装方式的取舍、升级、卸载、常见问题见[安装](./installation.md)。
+看到 `Usage: x-code [options]` 表明 CLI 能启动，无需密钥。全局链接可选。如未链接，在源码目录用 `node dist/main.js` 替代下文的 `x-code`。升级和卸载见[安装说明](./installation.md)。
 
 ## 2. 配置 API key
 
-Step 模型的 API key 在[阶跃开放平台](https://platform.stepfun.com)获取。首次启动时如果未配置 key，step-code 会提示配置方式。
+Step 模型的 API key 在[阶跃开放平台](https://platform.stepfun.com)获取。首次启动时如果未配置 key，x-code 会提示配置方式。
 
 任选一种方式配置：
 
 ```bash
 # 方式一：环境变量（推荐，立即可用）
-export STEP_CODE_API_KEY=<your-key>
+export STEP_CODE_API_KEY='your-key'
 
 # 方式二：写入 ~/.step-code/config.toml（持久化）
 #   [providers.stepfun]
@@ -38,12 +31,12 @@ export STEP_CODE_API_KEY=<your-key>
 #   api_key = "<your-key>"
 ```
 
-> 提示：也可以启动后按提示粘贴 key，step-code 会自动写入配置文件。
+> 提示：也可以启动后按提示粘贴 key，x-code 会自动写入配置文件。
 
 ## 3. 第一次对话
 
 ```bash
-step
+x-code
 ```
 
 进入交互界面后直接输入自然语言，例如：
@@ -59,10 +52,10 @@ step
 ## 4. 常用操作
 
 ```bash
-step-code -p "在 src 下找出所有 TODO"   # 非交互：执行完打印结果退出
-step-code --continue                    # 续接上次会话
-step-code --resume                      # 打开会话选择器
-step-code --mode writing                # 以写作模式启动（默认 code 代码模式）
+x-code -p "在 src 下找出所有 TODO"   # 非交互：执行完打印结果退出
+x-code --continue                    # 续接上次会话
+x-code --resume                      # 打开会话选择器
+x-code --mode writing                # 以写作模式启动（默认 code 代码模式）
 ```
 
 交互界面里：

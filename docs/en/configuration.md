@@ -153,6 +153,8 @@ capabilities = ["thinking", "image_in"] # optional, see capabilities tags below
 | `max_context_size` | The context window for this model; when omitted it falls back to the top-level default |
 | `max_tokens` | Maximum output tokens per response; when omitted it falls back to the top level |
 | `display_name` | Display name in the selector and the status bar; defaults to the alias |
+| `acp_deep_shortcut` | Set to `true` to add a deeper-work preset to the ACP model menu. This changes the prompt only and keeps the upstream model ID. |
+| `acp_efforts` | List supported native reasoning levels, e.g. `["low", "high"]`. Choose from low, medium and high. An empty array disables native levels. |
 | `capabilities` | Array of capability tags (such as `thinking` or `image_in`); the single source of truth for tool gating and request shaping. Must be a non-empty array of plain strings with values from the allowed set, otherwise startup fails (see [capabilities tags](#capabilities-tags)) |
 | `media_keep_recent` | Overrides how many recent images media degradation keeps, per alias; falls back to the top-level `media_keep_recent`. Image limits vary widely by provider (step-3.7 measured at 60 per request, Gemini at 10), so generous providers can keep more and stricter ones fewer; see [Media degradation](#media-degradation) |
 

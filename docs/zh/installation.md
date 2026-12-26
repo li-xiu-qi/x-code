@@ -1,5 +1,7 @@
 # 安装
 
+> 当前 X Code 请按[快速开始](./quickstart.md)构建，启动命令为 `x-code`。旧版 Release 仍使用 `step` 和旧文件名。卸载 npm 安装的当前源码包用 `npm uninstall -g x-code`。
+
 > 手上已有别的 AI agent 的话，仓库里的 [`skills/step-code-install/`](../../skills/step-code-install/SKILL.md) 是一份安装说明技能，让你的 agent 读它即可代你完成本页的步骤。
 
 ## 环境要求
@@ -21,13 +23,13 @@
 
 ## 单文件可执行（无需 Node 环境）
 
-从 [Releases](https://github.com/li-xiu-qi/Step-Code-Community/releases/latest) 下载对应平台产物（下列链接始终指向最新 Release）：
+从 [Releases](https://github.com/li-xiu-qi/x-code/releases/latest) 下载对应平台产物（下列链接始终指向最新 Release）：
 
 | 平台 | 下载 |
 |------|------|
-| Windows x64 | [step-code-win32-x64.exe](https://github.com/li-xiu-qi/Step-Code-Community/releases/latest/download/step-code-win32-x64.exe) |
-| macOS Apple Silicon | [step-code-darwin-arm64](https://github.com/li-xiu-qi/Step-Code-Community/releases/latest/download/step-code-darwin-arm64) |
-| Linux x64 | [step-code-linux-x64](https://github.com/li-xiu-qi/Step-Code-Community/releases/latest/download/step-code-linux-x64) |
+| Windows x64 | [step-code-win32-x64.exe](https://github.com/li-xiu-qi/x-code/releases/latest/download/step-code-win32-x64.exe) |
+| macOS Apple Silicon | [step-code-darwin-arm64](https://github.com/li-xiu-qi/x-code/releases/latest/download/step-code-darwin-arm64) |
+| Linux x64 | [step-code-linux-x64](https://github.com/li-xiu-qi/x-code/releases/latest/download/step-code-linux-x64) |
 
 每个产物附带同名 `.sha256` 校验文件（同路径加 `.sha256` 后缀）。下载后重命名为 `step`（Windows 为 `step.exe`）放进 PATH 即可。
 
@@ -44,8 +46,8 @@ xattr -d com.apple.quarantine step 2>/dev/null || true
 一条命令装最新版（永久链接，始终解析到最新 Release 的 tarball）：
 
 ```bash
-npm i -g https://github.com/li-xiu-qi/Step-Code-Community/releases/latest/download/step-code.tgz
-step-code --version
+npm i -g https://github.com/li-xiu-qi/x-code/releases/latest/download/step-code.tgz
+x-code --version
 ```
 
 tarball 内含预编译的 `dist/`，`npm i -g <url>` 只解包并链接 `bin.step`，**不在你机器上编译，也不拉依赖**。
@@ -53,7 +55,7 @@ tarball 内含预编译的 `dist/`，`npm i -g <url>` 只解包并链接 `bin.st
 要锁定某个版本、可复现安装时，把 URL 换成该 tag 的带版本号资产，例如：
 
 ```bash
-npm i -g https://github.com/li-xiu-qi/Step-Code-Community/releases/download/v0.1.2/step-code-0.1.2.tgz
+npm i -g https://github.com/li-xiu-qi/x-code/releases/download/v0.1.2/step-code-0.1.2.tgz
 ```
 
 ## npm 装源码分支（跟随最新主干）
@@ -61,8 +63,8 @@ npm i -g https://github.com/li-xiu-qi/Step-Code-Community/releases/download/v0.1
 直接从开发分支装，拿到的是当下最新代码：
 
 ```bash
-npm i -g github:li-xiu-qi/Step-Code-Community#step-code-community
-step-code --version
+npm i -g github:li-xiu-qi/x-code#step-code-community
+x-code --version
 ```
 
 npm 会先克隆仓库、安装构建依赖，再通过 `prepare` 钩子在本机编译出 `dist/`。代价是慢，且构建依赖会留在全局安装目录里。实测（2026-08-02，Windows + npm，本地 git 源）：耗时约 1 分钟，装入 285 个包。
@@ -71,21 +73,21 @@ npm 会先克隆仓库、安装构建依赖，再通过 `prepare` 钩子在本�
 
 ## 从源码安装
 
-当前分支 `step-code-community 仍在快速迭代，Release 不一定追平最新代码。需要最新特性时可以从源码构建：
+当前分支 `step-code-community` 仍在快速迭代，Release 不一定追平最新代码。需要最新特性时可以从源码构建：
 
 ```bash
-git clone -b step-code-community https://github.com/li-xiu-qi/Step-Code-Community.git
-cd Step-Code-Community
+git clone -b step-code-community https://github.com/li-xiu-qi/x-code.git
+cd x-code
 pnpm install
 pnpm build        # tsc 编译到 dist/
 pnpm test         # vitest 单元测试（可选，验证环境正常）
 ```
 
-构建后用 `node dist/main.js` 即可运行。想把 `step` 注册成全局命令：
+构建后用 `node dist/main.js` 即可运行。想把 `x-code` 注册成全局命令：
 
 ```bash
 pnpm link --global
-step
+x-code
 ```
 
 想用稳定分支时手动切换：
@@ -112,15 +114,15 @@ pnpm install && pnpm build
 重新执行原来那条安装命令，npm 会重新解析 URL 或 git 引用并覆盖安装：
 
 ```bash
-npm i -g https://github.com/li-xiu-qi/Step-Code-Community/releases/latest/download/step-code.tgz  # 最新 Release tarball
-npm i -g github:li-xiu-qi/Step-Code-Community#step-code-community                                  # 源码分支
+npm i -g https://github.com/li-xiu-qi/x-code/releases/latest/download/step-code.tgz  # 最新 Release tarball
+npm i -g github:li-xiu-qi/x-code#step-code-community                                  # 源码分支
 ```
 
 `npm update -g step-code` 对这几种形态不生效——它面向 registry 包，而这里的来源是 git 引用或 URL。
 
 ### 源码安装升级
 
-源码安装即软链接安装，拉取最新代码后重新构建即可，无需重新 link。注意当前工作分支，推荐在 `step-code-community 上拉取更新：
+源码安装即软链接安装，拉取最新代码后重新构建即可，无需重新 link。注意当前工作分支，推荐在 `step-code-community` 上拉取更新：
 
 ```bash
 git checkout step-code-community   # 确认在推荐分支上
@@ -144,7 +146,7 @@ npm uninstall -g step-code
 ### 源码安装卸载
 
 ```bash
-cd Step-Code-Community
+cd x-code
 pnpm unlink --global   # 移除全局 step 命令
 ```
 
@@ -154,7 +156,7 @@ pnpm unlink --global   # 移除全局 step 命令
 
 **`step` 命令找不到**：npm 全局装的话，检查 `npm bin -g` 的目录是否在 PATH 里；源码安装则看 `pnpm bin --global`。把对应目录加入 PATH 后重开终端。
 
-**分不清自己跑的是哪个版本**：`step-code --version` 的输出形如 `0.1.0 (a1b2c3d 2026-08-03T02:46Z)`，括号里是构建时的 commit 与时间。版本号一个发布周期才动一次，构建标识每次构建都变——这两个信息合起来才能唯一定位一份产物。带 `+dirty` 说明它构建自有未提交改动的工作区，不对应任何一个 commit；只有版本号没有括号，说明构建时拿不到 git 信息（例如从 tarball 构建）。
+**分不清自己跑的是哪个版本**：`x-code --version` 的输出形如 `0.1.0 (a1b2c3d 2026-08-03T02:46Z)`，括号里是构建时的 commit 与时间。版本号一个发布周期才动一次，构建标识每次构建都变——这两个信息合起来才能唯一定位一份产物。带 `+dirty` 说明它构建自有未提交改动的工作区，不对应任何一个 commit；只有版本号没有括号，说明构建时拿不到 git 信息（例如从 tarball 构建）。
 
 **Windows 下 `bash` 工具报错「未找到可用的 shell 解释器」**：说明 Git Bash、WSL、busybox、PowerShell 都没探测到。装 [Git for Windows](https://git-scm.com/download/win) 最省事；已装但在非标准路径时，把 `bash.exe` 绝对路径设到环境变量 `STEP_SHELL_PATH`。
 

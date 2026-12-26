@@ -147,6 +147,8 @@ capabilities = ["thinking", "image_in"] # 可选，见下方 capabilities 能力
 | `max_context_size` | 该模型的上下文窗口，缺省回落顶层默认 |
 | `max_tokens` | 单次响应最大输出 token，缺省回落顶层 |
 | `display_name` | 选择器与状态栏显示名，缺省用别名 |
+| `acp_deep_shortcut` | 设为 `true` 时，模型菜单增加“深入工作”入口。只调整提示词，保留上游模型 ID。 |
+| `acp_efforts` | 填写渠道支持的原生推理档位，例如 `["low", "high"]`。可选 low、medium、high，空数组禁用档位。 |
 | `capabilities` | 能力标签数组（如 `thinking` / `image_in`），工具门控与请求整形的唯一依据。要求非空的纯字符串数组、取值在白名单内，否则启动报错（见 [capabilities 能力标签](#capabilities-能力标签)） |
 | `media_keep_recent` | 按别名覆盖媒体降级保留张数，缺省继承顶层 `media_keep_recent`。通道图片限制差异大（step-3.7 实测 60 张、Gemini 10 张），宽松通道可多留、严格通道少留，见[媒体降级](#媒体降级) |
 
