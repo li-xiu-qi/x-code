@@ -96,8 +96,8 @@ export function redactByKeyName(value: unknown, seen: WeakSet<object> = new Weak
 // 本地知识库目录名与父目录名。标识本地环境的目录结构，
 // 应从本地配置注入，不宜硬编码到公开仓库。
 // 当前硬编码是因为 debug 脱敏只在本地运行，且 fork 仓库为 private。
-const VAULT_DIR = ['pkm', 'hub'].join('-');
-const VAULT_PARENT = ['obsidian', 'projects'].join('_');
+export const VAULT_DIR = ['pkm', 'hub'].join('-');
+export const VAULT_PARENT = ['obsidian', 'projects'].join('_');
 const AGENTS_DIST = VAULT_DIR + '-agents-md 分发';
 
 function escRe(s: string): string {

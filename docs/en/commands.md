@@ -122,20 +122,20 @@ Pipeline-type handlers must be registered in code. User-defined commands general
 
 Activates a registered skill. The body is empty; the skill is identified by `name` or specified in frontmatter.
 
-Example (built-in pkm-hub.md):
+Example (custom notes.md):
 
 ```yaml
 ---
-name: pkm-hub
+name: notes
 description: Knowledge base management entry point
 type: skill
 triggers:
-  - "pkm"
+  - "notes"
   - "knowledge base"
 ---
 ```
 
-Calling `/pkm-hub` or typing "pkm" activates the `pkm-hub` skill.
+Calling `/notes` or typing "notes" activates the `notes` skill.
 
 ## Load Locations and Priority
 

@@ -69,7 +69,7 @@ disabled_skills = ["team-noisy-skill"]
 
 ```toml
 # ~/.step-code/config.toml：只让这 3 个 skill 进入常驻清单
-skill_direct = ["ai-output-guide", "pkm-hub", "dev-session"]
+skill_direct = ["ai-output-guide", "notes", "dev-session"]
 ```
 
 名单外的 skill 仍在注册表里，`skill` 和 `skill_search` 都能找到，只是不出现在每轮 system prompt 的清单里。数组顺序就是清单顺序，顺序稳定才能吃到 prompt 前缀缓存。
@@ -83,11 +83,11 @@ skill_routing_map = "C:/path/to/skill-routing-map.json"
 文件顶层 `direct` 支持两种写法：
 
 ```json
-{ "direct": ["ai-output-guide", "pkm-hub"] }
+{ "direct": ["ai-output-guide", "notes"] }
 ```
 
 ```json
-{ "direct": [{ "name": "ai-output-guide", "tier": "L0" }, { "name": "pkm-hub", "tier": "L1" }] }
+{ "direct": [{ "name": "ai-output-guide", "tier": "L0" }, { "name": "notes", "tier": "L1" }] }
 ```
 
 `skill_direct` 优先于 `skill_routing_map`。路由清单缺失或解析失败时回退到全部展示，不会因为一个坏文件让 skill 集体消失。这个机制适合“直接层少量常驻、其余按路由读取”的分层加载，不需要搬目录，也不需要把低频 skill 彻底禁用。

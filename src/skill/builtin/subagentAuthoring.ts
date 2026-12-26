@@ -51,7 +51,7 @@ const SUBAGENT_AUTHORING_BODY = `# subagent-authoring：写子 agent 模板
     whenToUse: 需要产出正式成文、且对文风与结构有明确约束时
     model: water18
     skills: [cross-lingual-expression, ai-output-guide]
-    disabledSkills: [dev-session, pkm-hub]
+    disabledSkills: [dev-session, notes]
     standby: false
     ---
 
@@ -88,7 +88,7 @@ skills: [x, y]              →   可用集 = {x, y}
 
 **fork 模式下的硬约束**：fork 一个子会话时，必须用与源会话相同的模型。fork 全量复制历史，历史里的 assistant 消息带原模型的 thinking 块与缓存前缀，换模型会让 prompt cache 失效、thinking 块格式不兼容。主控临时指定 model 覆盖在 fork 路径上会被拒绝。
 
-这条约束不是偏好，是缓存正确性要求。见 step-code-product-design 的 PromptCache 设计文档。
+这条约束不是偏好，是缓存正确性要求。
 
 ---
 

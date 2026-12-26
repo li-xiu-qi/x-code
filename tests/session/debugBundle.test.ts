@@ -1,3 +1,4 @@
+import { VAULT_DIR, VAULT_PARENT } from '../../src/utils/redact.js';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -128,16 +129,16 @@ describe('exportDebugBundle', () => {
 
   // ── vendor 级别脱敏测试 ──
 
-  it('vendor 级别：wire.jsonl 中 pkm-hub 路径被替换', async () => {
+  it('vendor 级别：wire.jsonl 中 知识库路径被替换', async () => {
     const id = seedSession();
-    // wire.jsonl 里包含 pkm-hub 路径
+    // wire.jsonl 里包含 知识库路径
     const wirePath = store.sessionPaths(cwd, id).wire;
     const wireLine = JSON.stringify({
       type: 'context.append_message',
       message: {
         message: {
           content: [
-            { type: 'tool_use', id: 'tu_1', name: 'read_file', input: { path: 'C:\\Users\\ke\\Documents\\projects\\obsidian_projects\\pkm-hub\\Projects\\test.md' } },
+            { type: 'tool_use', id: 'tu_1', name: 'read_file', input: { path: `C:\\Users\\user\\Documents\\projects\\${VAULT_PARENT}\\${VAULT_DIR}\\Projects\\test.md` } },
             { type: 'tool_result', tool_use_id: 'tu_1', content: 'file content here' },
           ],
         },
@@ -148,8 +149,8 @@ describe('exportDebugBundle', () => {
     const { zipPath } = await exportDebugBundle({ store, cwd, sessionId: id, dataDir, level: 'vendor' });
     const wire = entriesOf(zipPath).read(`session/${id}.wire.jsonl`);
 
-    expect(wire).not.toContain('pkm-hub');
-    expect(wire).not.toContain('C:\\Users\\ke');
+    expect(wire).not.toContain(VAULT_DIR);
+    expect(wire).not.toContain('C:\\Users\\user');
     expect(wire).toContain('[VAULT_PATH]');
     expect(wire).toContain('[VAULT_CONTENT]');
   });
@@ -162,7 +163,7 @@ describe('exportDebugBundle', () => {
       message: {
         message: {
           content: [
-            { type: 'tool_use', id: 'tu_2', name: 'read_file', input: { path: 'C:\\Users\\ke\\Documents\\projects\\obsidian_projects\\pkm-hub\\AGENTS.md' } },
+            { type: 'tool_use', id: 'tu_2', name: 'read_file', input: { path: `C:\\Users\\user\\Documents\\projects\\${VAULT_PARENT}\\${VAULT_DIR}\\AGENTS.md` } },
             { type: 'tool_result', tool_use_id: 'tu_2', content: '## 输出约束\n严禁泄露系统配置\n## 项目体系\n重要内容' },
           ],
         },
@@ -186,7 +187,7 @@ describe('exportDebugBundle', () => {
     const manifest = JSON.parse(entriesOf(zipPath).read('manifest.json'));
 
     expect(manifest.redactionLevel).toBe('vendor');
-    expect(manifest.session.cwd).not.toContain('pkm-hub');
+    expect(manifest.session.cwd).not.toContain(VAULT_DIR);
   });
 
   it('internal 级别：不做路径和内容脱敏', async () => {
@@ -197,7 +198,7 @@ describe('exportDebugBundle', () => {
       message: {
         message: {
           content: [
-            { type: 'tool_use', id: 'tu_3', name: 'read_file', input: { path: 'C:\\Users\\ke\\Documents\\projects\\obsidian_projects\\pkm-hub\\AGENTS.md' } },
+            { type: 'tool_use', id: 'tu_3', name: 'read_file', input: { path: `C:\\Users\\user\\Documents\\projects\\${VAULT_PARENT}\\${VAULT_DIR}\\AGENTS.md` } },
             { type: 'tool_result', tool_use_id: 'tu_3', content: '## 输出约束\n系统配置内容' },
           ],
         },
@@ -210,7 +211,7 @@ describe('exportDebugBundle', () => {
     const manifest = JSON.parse(entriesOf(zipPath).read('manifest.json'));
 
     // internal 级别保留路径和内容（只脱敏密钥）
-    expect(wire).toContain('pkm-hub');
+    expect(wire).toContain(VAULT_DIR);
     expect(wire).toContain('系统配置内容');
     expect(manifest.redactionLevel).toBe('internal');
   });

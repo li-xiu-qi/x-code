@@ -122,20 +122,20 @@ pipeline 类型的 handler 需要在代码里注册，用户自定义命令一�
 
 激活一个已注册的 skill。正文为空，skill 名通过 `name` 或 frontmatter 指定。
 
-示例（内置 pkm-hub.md）：
+示例（自定义 notes.md）：
 
 ```yaml
 ---
-name: pkm-hub
+name: notes
 description: 知识库管理入口
 type: skill
 triggers:
-  - "pkm"
+  - "notes"
   - "知识库"
 ---
 ```
 
-调用 `/pkm-hub` 或输入"pkm"即激活 `pkm-hub` skill。
+调用 `/notes` 或输入"notes"即激活 `notes` skill。
 
 ## 加载位置与优先级
 

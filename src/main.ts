@@ -48,8 +48,7 @@ process.env.NODE_ENV ??= 'production';
 // 归因勘误（2026-10-12 实测）：本注释此前把 0xC0000409 fail-fast 归到堆 OOM 头上，
 // 是错的——堆 OOM 在这台机器实测退出码 134、有 FATAL ERROR 文本、有 report 文件；
 // 0xC0000409 是更低层的 __fastfail（V8 CHECK / libuv 断言 / /GS 栈金丝雀），零输出。
-// 堆保障仍然必要（防的是 134 那种死法），两类死因不要混。详见
-// step-code-product-design/参考资料/TUI与渲染/20261012-0xC0000409闪退取证进展.md。
+// 堆保障仍然必要（防的是 134 那种死法），两类死因不要混。
 //
 // 目标值策略（2026-10-06 二次修订）：默认 = 物理内存 1/4，钳在 [4096, 8192]MB。
 // gemini-cli 的做法是 totalmem×0.5（packages/cli/index.ts getMemoryNodeArgs），

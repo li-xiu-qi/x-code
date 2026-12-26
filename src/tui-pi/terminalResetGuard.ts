@@ -9,7 +9,6 @@
  * 而 `setRawMode` 是同步的 `SetConsoleMode` 调用、不走 stream，所以它照旧落地。两者叠加的
  * 结果就是用户看到的故障形态：**echo 回来了（鼠标序列被当文本打在 shell 提示符后面）、
  * Ctrl+C 只回显 `^C`、应用画面掉到提示符行**。这是 2026-09-27 用四张现场截图定位的，
- * 登记在 step-code-product-design 的「已知问题与待办」#32。
  *
  * 为什么用 `writeSync(1)`：`process.on('exit')` 里只能做同步操作，而 `writeSync` 绕开
  * stream 缓冲直写 fd，是 `process.exit()` 之后唯一还能落地的写法。框架自己的 unmount

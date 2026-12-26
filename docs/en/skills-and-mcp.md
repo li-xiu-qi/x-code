@@ -74,7 +74,7 @@ Filtering happens after the merge, so project-level, user-level, extra-directory
 
 ```toml
 # ~/.step-code/config.toml: only these three enter the resident listing
-skill_direct = ["ai-output-guide", "pkm-hub", "dev-session"]
+skill_direct = ["ai-output-guide", "notes", "dev-session"]
 ```
 
 Skills outside the list remain in the registry and are still findable through `skill` and `skill_search`; they simply do not appear in every turn's system prompt. Array order is listing order, and a stable order is what lets the prompt prefix stay cached.
@@ -88,11 +88,11 @@ skill_routing_map = "C:/path/to/skill-routing-map.json"
 The top-level `direct` accepts two shapes:
 
 ```json
-{ "direct": ["ai-output-guide", "pkm-hub"] }
+{ "direct": ["ai-output-guide", "notes"] }
 ```
 
 ```json
-{ "direct": [{ "name": "ai-output-guide", "tier": "L0" }, { "name": "pkm-hub", "tier": "L1" }] }
+{ "direct": [{ "name": "ai-output-guide", "tier": "L0" }, { "name": "notes", "tier": "L1" }] }
 ```
 
 `skill_direct` takes precedence over `skill_routing_map`. A missing or invalid routing file falls back to showing all skills, so one bad file never makes every skill disappear. This is the mechanism for "a small resident layer plus routed on-demand skills" without moving directories or fully disabling low-frequency skills.

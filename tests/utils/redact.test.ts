@@ -1,3 +1,4 @@
+import { VAULT_DIR, VAULT_PARENT } from '../../src/utils/redact.js';
 import { describe, expect, it } from 'vitest';
 import {
   redactByKeyName,
@@ -102,39 +103,39 @@ describe('redactSecrets 的裸 key 规则（会话正文/日志路径）', () =>
 
 describe('redactPaths', () => {
   it('替换 Windows 完整路径（含用户名）', () => {
-    const input = 'Reading C:\\Users\\ke\\Documents\\projects\\obsidian_projects\\pkm-hub\\Projects\\test.md';
+    const input = `Reading C:\\Users\\user\\Documents\\projects\\${VAULT_PARENT}\\${VAULT_DIR}\\Projects\\test.md`;
     const out = redactPaths(input);
-    expect(out).not.toContain('C:\\Users\\ke');
-    expect(out).not.toContain('pkm-hub');
+    expect(out).not.toContain('C:\\Users\\user');
+    expect(out).not.toContain(VAULT_DIR);
     expect(out).toContain('[VAULT_PATH]');
   });
 
   it('替换 Git Bash 路径', () => {
-    const input = 'file at /c/Users/ke/Documents/projects/obsidian_projects/pkm-hub/skills/test.md';
+    const input = `file at /c/Users/user/Documents/projects/${VAULT_PARENT}/${VAULT_DIR}/skills/test.md`;
     const out = redactPaths(input);
-    expect(out).not.toContain('/c/Users/ke');
-    expect(out).not.toContain('pkm-hub');
+    expect(out).not.toContain('/c/Users/user');
+    expect(out).not.toContain(VAULT_DIR);
     expect(out).toContain('[VAULT_PATH]');
   });
 
-  it('替换裸 pkm-hub 系列目录名', () => {
-    expect(redactPaths('see pkm-hub-skills for details')).toContain('VAULT');
-    expect(redactPaths('see pkm-hub-agents-md for details')).toContain('VAULT');
-    expect(redactPaths('the pkm-hub repo')).toContain('VAULT');
+  it('替换裸知识库系列目录名', () => {
+    expect(redactPaths(`see ${VAULT_DIR}-skills for details`)).toContain('VAULT');
+    expect(redactPaths(`see ${VAULT_DIR}-agents-md for details`)).toContain('VAULT');
+    expect(redactPaths(`the ${VAULT_DIR} repo`)).toContain('VAULT');
   });
 
   it('替换 .step-code 和 .pi 目录中的用户名', () => {
-    expect(redactPaths('C:\\Users\\ke\\.step-code\\config.toml')).not.toContain('C:\\Users\\ke');
-    expect(redactPaths('C:\\Users\\ke\\.pi\\agent')).not.toContain('C:\\Users\\ke');
+    expect(redactPaths('C:\\Users\\user\\.step-code\\config.toml')).not.toContain('C:\\Users\\user');
+    expect(redactPaths('C:\\Users\\user\\.pi\\agent')).not.toContain('C:\\Users\\user');
   });
 
   it('不触碰非知识库路径', () => {
-    const clean = 'C:\\Users\\ke\\Documents\\projects\\CodeProjects\\step-code\\src\\cli.ts';
+    const clean = 'C:\\Users\\user\\Documents\\projects\\CodeProjects\\step-code\\src\\cli.ts';
     expect(redactPaths(clean)).toBe(clean);
   });
 
-  it('替换 obsidian_projects 目录名', () => {
-    expect(redactPaths('obsidian_projects/pkm-hub')).not.toContain('obsidian_projects');
+  it('替换知识库父目录名', () => {
+    expect(redactPaths(`${VAULT_PARENT}/${VAULT_DIR}`)).not.toContain(VAULT_PARENT);
   });
 });
 
@@ -142,7 +143,7 @@ describe('looksLikeAgentsMd', () => {
   it('命中 AGENTS.md 标记', () => {
     expect(looksLikeAgentsMd('## 输出约束\n严禁泄露')).toBe(true);
     expect(looksLikeAgentsMd('## 项目体系\n...')).toBe(true);
-    expect(looksLikeAgentsMd('<!-- pkm-hub-agents-md 分发 -->')).toBe(true);
+    expect(looksLikeAgentsMd(`<!-- ${VAULT_DIR}-agents-md 分发 -->`)).toBe(true);
   });
 
   it('普通文件不误报', () => {
@@ -158,7 +159,7 @@ describe('redactWireLineVendor', () => {
       message: {
         message: {
           content: [
-            { type: 'tool_use', id: 'tu_1', name: 'read_file', input: { path: 'C:\\Users\\ke\\Documents\\projects\\obsidian_projects\\pkm-hub\\Projects\\note.md' } },
+            { type: 'tool_use', id: 'tu_1', name: 'read_file', input: { path: `C:\\Users\\user\\Documents\\projects\\${VAULT_PARENT}\\${VAULT_DIR}\\Projects\\note.md` } },
             { type: 'tool_result', tool_use_id: 'tu_1', content: 'sensitive vault content here' },
           ],
         },
@@ -176,7 +177,7 @@ describe('redactWireLineVendor', () => {
       message: {
         message: {
           content: [
-            { type: 'tool_use', id: 'tu_2', name: 'read_file', input: { path: 'C:\\Users\\ke\\Documents\\projects\\obsidian_projects\\pkm-hub\\AGENTS.md' } },
+            { type: 'tool_use', id: 'tu_2', name: 'read_file', input: { path: `C:\\Users\\user\\Documents\\projects\\${VAULT_PARENT}\\${VAULT_DIR}\\AGENTS.md` } },
             { type: 'tool_result', tool_use_id: 'tu_2', content: '## 输出约束\n严禁泄露\n## 项目体系\n保密内容' },
           ],
         },
@@ -194,7 +195,7 @@ describe('redactWireLineVendor', () => {
       message: {
         message: {
           content: [
-            { type: 'tool_use', id: 'tu_3', name: 'read_file', input: { path: 'C:\\Users\\ke\\Documents\\projects\\CodeProjects\\step-code\\src\\cli.ts' } },
+            { type: 'tool_use', id: 'tu_3', name: 'read_file', input: { path: 'C:\\Users\\user\\Documents\\projects\\CodeProjects\\step-code\\src\\cli.ts' } },
             { type: 'tool_result', tool_use_id: 'tu_3', content: 'source code content' },
           ],
         },
@@ -206,10 +207,10 @@ describe('redactWireLineVendor', () => {
   });
 
   it('非 append_message 行退回路径脱敏', () => {
-    const line = JSON.stringify({ type: 'other.event', data: 'check pkm-hub path' });
+    const line = JSON.stringify({ type: 'other.event', data: `check ${VAULT_DIR} path` });
     const out = redactWireLineVendor(line);
     expect(out).toContain('VAULT');
-    expect(out).not.toContain('pkm-hub');
+    expect(out).not.toContain(VAULT_DIR);
   });
 
   it('AGENTS.md 内容指纹兜底：没有 tool_use 但有标记', () => {
@@ -230,9 +231,9 @@ describe('redactWireLineVendor', () => {
   });
 
   it('解析失败时退回纯文本脱敏', () => {
-    const line = 'not json at all but has pkm-hub in it';
+    const line = `not json at all but has ${VAULT_DIR} in it`;
     const out = redactWireLineVendor(line);
     expect(out).toContain('VAULT');
-    expect(out).not.toContain('pkm-hub');
+    expect(out).not.toContain(VAULT_DIR);
   });
 });
