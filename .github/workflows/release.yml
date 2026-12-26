@@ -108,13 +108,17 @@ jobs:
         run: npm pack
 
       - name: Checksum
-        run: sha256sum step-code-*.tgz > "$(ls step-code-*.tgz).sha256"
+        run: |
+          PKG="$(node -p "require('./package.json').name")"
+          VER="$(node -p "require('./package.json').version")"
+          sha256sum "${PKG}-${VER}.tgz" > "${PKG}-${VER}.tgz.sha256"
 
       # 上传前解包检查编译产物与 source map 的 sourcesContent，挡住残留的内部标记或参考注释
       - name: Audit tarball contents
         run: |
-          TGZ="$(ls *.tgz | grep -v '^step-code\.tgz$' | head -n 1)"
-          node scripts/check-release.mjs --tarball "$TGZ"
+          PKG="$(node -p "require('./package.json').name")"
+          VER="$(node -p "require('./package.json').version")"
+          node scripts/check-release.mjs --tarball "${PKG}-${VER}.tgz"
 
       # 额外复制一份不带版本号的固定名资产，让
       # releases/latest/download/step-code.tgz 成为永久安装链接，

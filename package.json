@@ -1,6 +1,6 @@
 {
   "name": "x-code",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "description": "A terminal agent for coding and writing with persistent sessions, subagents and ACP support.",
   "type": "module",
   "bin": {
