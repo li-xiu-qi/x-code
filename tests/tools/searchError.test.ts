@@ -93,4 +93,40 @@ describe('搜索工具的 451 现场（web_search / web_image_search）', () => 
     expect(r.isError).toBe(true);
     expect(r.content).toContain('401');
   });
+
+  it('451 服务端错误体回显查询词或 Key 时，web_search 模型可见报错必须脱敏', async () => {
+    const secret = 'sk-live-echo-secret-abcdef123456';
+    const query = '私密检索词冷门组合';
+    vi.stubGlobal('fetch', async () => ({
+      ok: false,
+      status: 451,
+      text: async () => JSON.stringify({ error: { message: `blocked: ${query} via ${secret} and ${encodeURIComponent(query)}` } }),
+    }) as unknown as Response);
+    const r = await webSearchTool.execute({ query }, { ...ctx, apiKey: secret });
+    expect(r.isError).toBe(true);
+    expect(r.content).toContain('内容安全审核');
+    expect(r.content).toContain('451');
+    expect(r.content).not.toContain(secret);
+    expect(r.content).not.toContain(query);
+    expect(r.content).not.toContain(encodeURIComponent(query));
+  });
+
+  it('图片搜索错误体回显查询词或 Key 时，模型可见报错必须脱敏', async () => {
+    const secret = 'tvly-live-image-secret-123456789';
+    const query = '图片私密检索词';
+    process.env.TAVILY_API_KEY = secret;
+    vi.stubGlobal('fetch', async (url: unknown) => {
+      if (String(url).includes('tavily.com')) {
+        throw new Error(`socket closed for query=${query} key=${secret}`);
+      }
+      return { ok: true, status: 200, json: async () => ({ data: { result: { search_results: [] } } }) } as unknown as Response;
+    });
+    const r = await imageSearchTool.execute(
+      { query },
+      { ...ctx, apiKey: 'k-test', searchConfig: { imageProviders: ['tavily'] } } as ToolContext,
+    );
+    expect(r.isError).toBe(true);
+    expect(r.content).not.toContain(secret);
+    expect(r.content).not.toContain(query);
+  });
 });

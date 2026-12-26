@@ -23,7 +23,7 @@
 | `run_in_background` | `true` 则后台异步派生，立即返回 `task_id`，用 `task_output` 取结果 |
 | `resume` | 子会话 id：从历史断点续跑该子会话，`prompt` 作为新指令追加进已有历史（不新建会话、不占派生配额）；目标子会话正在运行时会被拒绝 |
 
-子 agent 的返回串会带上子会话 id——需要它在已有工作基础上继续时，把这个 id 传给 `resume` 即可。子 agent 完成后返回的摘要若短于 200 字符，会被追加一轮要求展开（最多一次），避免"干了很多但只回一句"。子 agent 的过程历史完整落盘：出错或想追查细节时用 `step-code subagents show <id>` 完整回看，或在交互界面用 `/agents` 命令下钻（列出当前会话派生的子 agent，见[会话管理](./sessions.md#子-agent-会话)）。
+子 agent 的返回串会带上子会话 id——需要它在已有工作基础上继续时，把这个 id 传给 `resume` 即可。子 agent 完成后返回的摘要若短于 200 字符，会被追加一轮要求展开（最多一次），避免"干了很多但只回一句"。子 agent 的过程历史完整落盘：出错或想追查细节时用 `x-code subagents show <id>` 完整回看，或在交互界面用 `/agents` 命令下钻（列出当前会话派生的子 agent，见[会话管理](./sessions.md#子-agent-会话)）。
 
 ### 自定义 agent 定义格式
 
@@ -94,7 +94,7 @@ model: step35
 
 ### 并行执行
 
-模型一轮可以返回多个工具调用，step-code 按**资源冲突**决定谁能并行：每个工具声明自己的访问面（无副作用 / 读某路径 / 写某路径 / 全局独占），互不冲突的并行跑、冲突的串行跑，结果始终按调用顺序回灌。
+模型一轮可以返回多个工具调用，x-code 按**资源冲突**决定谁能并行：每个工具声明自己的访问面（无副作用 / 读某路径 / 写某路径 / 全局独占），互不冲突的并行跑、冲突的串行跑，结果始终按调用顺序回灌。
 
 `spawn_agent` 的访问面按类型区分：`explore` 声明无副作用（可并行），`general` 声明全局独占（自然串行）。所以多个 explore 子 agent、多次只读的 read/grep 会并行；`general` 子 agent、写文件、`bash` 这类会串行。
 
@@ -117,7 +117,7 @@ model: step35
 
 ### 外部 agent 驱动
 
-`spawn_agent` 除了派生子 agent 处理子任务，还可以驱动外部 coding CLI 作为子 agent。只需在 `subagent_type` 指定外部类型，step-code 会 spawn 对应 CLI 子进程、解析其输出、收集结果回灌。
+`spawn_agent` 除了派生子 agent 处理子任务，还可以驱动外部 coding CLI 作为子 agent。只需在 `subagent_type` 指定外部类型，x-code 会 spawn 对应 CLI 子进程、解析其输出、收集结果回灌。
 
 | 类型 | 驱动方式 | 说明 |
 |------|----------|------|
@@ -128,12 +128,12 @@ model: step35
 
 ### ACP 服务端模式
 
-`step-code --acp` 启动 ACP（Agent Client Protocol，Zed 主导的 editor↔agent JSON-RPC stdio 协议）服务端，让 IDE 或编辑器（Zed、Neovim、JetBrains 等）通过 stdin/stdout 驱动 step-code。协议规范见 agentclientprotocol.com。
+`x-code --acp` 启动 ACP（Agent Client Protocol，Zed 主导的 editor↔agent JSON-RPC stdio 协议）服务端，让 IDE 或编辑器（Zed、Neovim、JetBrains 等）通过 stdin/stdout 驱动 x-code。协议规范见 agentclientprotocol.com。
 
 client → server 支持的方法：
 
 - `initialize` — 版本协商，回带 agentInfo 与 agentCapabilities
-- `authenticate` — 占位实现（step-code 不做 ACP 层鉴权，直接 resolve）
+- `authenticate` — 占位实现（x-code 不做 ACP 层鉴权，直接 resolve）
 - `session/new` — 创建 agent 会话，接受 `mcpServers`（stdio/http/sse）
 - `session/prompt` — 发送任务，跑一轮 agent，流式 `session/update` 回传
 - `session/cancel` — 取消当前 turn（notification）
@@ -153,7 +153,7 @@ server → client 的回传：
 已知边界（不声明对应 capability）：
 
 - `fs/read_text_file` / `fs/write_text_file` 未实现。文件改动经 `tool_call` 的 content 回传给编辑器渲染，协议本身没有专门的 diff 字段。
-- `terminal/*` 与 `elicitation/*` 未实现。shell 与 ask-user 仍走 step-code 本地工具路径。
+- `terminal/*` 与 `elicitation/*` 未实现。shell 与 ask-user 仍走 x-code 本地工具路径。
 - MCP：`session/new` 的 `mcpServers` 支持 stdio/http/sse，按会话前缀连接，`session/close` 或进程退出时断开；不支持会话创建后热挂新 server，也不支持 `type:'acp'` 等不稳定 transport（丢弃并写 stderr）。ACP 模式不并入插件贡献的 MCP，只读 `~/.step-code/mcp.json`。
 
 ## 编排能力

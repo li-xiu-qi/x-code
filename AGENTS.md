@@ -108,7 +108,7 @@ tests/                    # vitest 单元 + 集成测试
 ## 开发纪律
 
 - 改动前先读相关文件；改动最小化，不做无关重构。
-- 每次改完跑 `pnpm typecheck` 与 `pnpm test`；改完入口相关文件先 `pnpm build` 重建 `dist/`（本机 `step` 命令直接用 dist）。
+- 每次改完跑 `pnpm typecheck` 与 `pnpm test`；改完入口相关文件先 `pnpm build` 重建 `dist/`（本机 `x-code` 命令直接用 dist）。
 - 新增工具：在 `src/tools/` 下单文件（zod schema + execute，返回 `ok()`/`fail()`），注册进 `src/tools/index.ts` 的 `ALL_TOOLS`。工具报错返回 `fail()` 不抛异常，循环会回灌给模型自纠。
 - 权限判定改 `agent/permission/mode.ts`；斜杠命令改 `chat/commands.ts` 的 `SLASH_COMMANDS` 注册表；横切逻辑走 `agent/hooks.ts` 的 `LoopHooks` 缝，不要塞进 `runTurn` 核心。
 - 子 agent：角色定义在 `agent/subagent/registry.ts`（内置）或 `.step-code/agents/*.md`（frontmatter：description/tools/model/maxSteps + 正文即 system prompt）。递归防护双保险：子 agent 工具集永不含 spawn_agent + `ToolContext.depth` 上限。限制走配置的 `[subagent]` 段（`max_depth`/`max_steps`/`max_concurrent`，「可配 + 默认 + clamp」，见 `config.ts` 的 `resolveSubagentLimits`）。

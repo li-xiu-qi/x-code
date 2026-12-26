@@ -114,4 +114,36 @@ describe('web_search 工具', () => {
     const r = await webSearchTool.execute({ query: 'x' }, ctx);
     expect(r.content).toContain('无搜索结果');
   });
+
+  it('同一家内部切换备用 Key 命中不标「降级 N 家」，跨 provider 降级仍标真实降级家数', async () => {
+    const okJson = { data: { results: [{ title: '甲', url: 'https://a.com', snippet: '摘要' }] }, results: [{ title: '甲', url: 'https://a.com', content: '摘要' }] };
+    vi.stubGlobal('fetch', async (url: unknown, init?: RequestInit) => {
+      const u = String(url);
+      const auth = String((init?.headers as Record<string, string> | undefined)?.Authorization ?? '');
+      if (u.includes('anysearch.test')) {
+        return auth === 'Bearer good-key'
+          ? new Response(JSON.stringify(okJson), { status: 200 })
+          : new Response('bad key', { status: 401 });
+      }
+      return new Response(JSON.stringify(okJson), { status: 200 });
+    });
+    const sameProvider = await webSearchTool.execute({ query: 'q', n: 1 }, {
+      ...ctx,
+      searchConfig: { providers: ['anysearch'], anysearch: { key: 'bad-key', keys: ['good-key'], url: 'https://anysearch.test' } },
+    } as ToolContext);
+    expect(sameProvider.isError).toBe(false);
+    expect(sameProvider.content).toContain('[via anysearch]');
+    expect(sameProvider.content).not.toContain('降级');
+
+    const crossProvider = await webSearchTool.execute({ query: 'q', n: 1 }, {
+      ...ctx,
+      searchConfig: {
+        providers: ['anysearch', 'tavily'],
+        anysearch: { key: 'bad-key', url: 'https://anysearch.test' },
+        tavily: { key: 'tvly-ok', url: 'https://tavily.test' },
+      },
+    } as ToolContext);
+    expect(crossProvider.isError).toBe(false);
+    expect(crossProvider.content).toContain('[via tavily（降级 1 家后命中）]');
+  });
 });

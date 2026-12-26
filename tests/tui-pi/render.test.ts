@@ -1230,7 +1230,7 @@ describe('差分渲染不清 scrollback（迁移核心验证）', () => {
   });
 });
 
-describe('子 agent 进度（对标 Ink 版 AgentGroup，改为条目内嵌）', () => {
+describe('子 agent 进度（条目内嵌展示）', () => {
   const spawn = (over: Record<string, unknown> = {}): DisplayItem =>
     ({
       kind: 'tool',

@@ -5,7 +5,7 @@
 
 # Skills, plugins and MCP
 
-This page covers three ways to extend step-code: skills (SKILL.md), plugins, and external MCP servers.
+This page covers three ways to extend x-code: skills (SKILL.md), plugins, and external MCP servers.
 
 ## Skills
 
@@ -51,7 +51,7 @@ A skill in an extra directory shadows same-named skills at the project and user 
 
 ### Hot reload and `/skill reload`
 
-Adding, editing or deleting a SKILL.md mid-session does not require a restart: at each turn boundary step-code compares a fingerprint built from the path plus modification time of every SKILL.md, and on any change it rebuilds the whole registry and reports the added, removed and changed entries. After the rebuild, the next turn's system prompt, the `skill` tool and sub-agents immediately use the new listing. To refresh right away, run:
+Adding, editing or deleting a SKILL.md mid-session does not require a restart: at each turn boundary x-code compares a fingerprint built from the path plus modification time of every SKILL.md, and on any change it rebuilds the whole registry and reports the added, removed and changed entries. After the rebuild, the next turn's system prompt, the `skill` tool and sub-agents immediately use the new listing. To refresh right away, run:
 
 ```
 /skill reload    # force a full rescan of the skill directories
@@ -110,17 +110,17 @@ Child descriptions are truncated to 160 characters so one activation does not in
 
 ### Builtin skills
 
-`update-config` ships with the package (lowest precedence, so it can be shadowed by a same-named skill and can also be excluded through `disabled_skills`). It embeds the real key table for config.toml along with the change protocol of "edit a copy, validate, back up, overwrite, route through `/reload`", so when the model needs to inspect or modify the configuration it gets first-hand knowledge instead of guessing key names. The matching command-line validation entry point is `step-code doctor config <path>`.
+`update-config` ships with the package (lowest precedence, so it can be shadowed by a same-named skill and can also be excluded through `disabled_skills`). It embeds the real key table for config.toml along with the change protocol of "edit a copy, validate, back up, overwrite, route through `/reload`", so when the model needs to inspect or modify the configuration it gets first-hand knowledge instead of guessing key names. The matching command-line validation entry point is `x-code doctor config <path>`.
 
 ### Activation statistics and incremental caching
 
 Use `/skill usage` for the current working directory's activation report, or `/skill usage global` for all session buckets. The same report is available offline:
 
 ```bash
-step-code skill usage              # current directory, table
-step-code skill usage global       # all session buckets, table
-step-code skill usage json         # current directory, JSON
-step-code skill usage global json  # all session buckets, JSON
+x-code skill usage              # current directory, table
+x-code skill usage global       # all session buckets, table
+x-code skill usage json         # current directory, JSON
+x-code skill usage global json  # all session buckets, JSON
 ```
 
 The report includes total activations, the last 30 and 90 days, first and latest activation times, main-session and subagent counts, `tool` / `injection` / `command` trigger types, and current listing visibility. Tables and JSON come from the same aggregate model. The offline command does not create a provider or call model APIs.
@@ -203,7 +203,7 @@ Installation copies rather than symlinks, so moving or deleting the plugin sourc
 
 ## MCP
 
-Connect to external MCP servers (over stdio) to bring external tools into step-code:
+Connect to external MCP servers (over stdio) to bring external tools into x-code:
 
 ```json
 // ~/.step-code/mcp.json

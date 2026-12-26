@@ -40,10 +40,24 @@ const COOLDOWN_MS: Record<FailureKind, number> = {
 const FAILS_BEFORE_COOLDOWN = 2;
 const IMMEDIATE_COOLDOWN = new Set<FailureKind>(['rate_limit', 'quota', 'auth', 'config']);
 
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
 export function sanitizeMessage(message: string, redact: readonly (string | undefined)[]): string {
   let text = message;
+  const encodedNeedles = new Set<string>();
   for (const value of redact) {
-    if (value !== undefined && value.length >= 3) text = text.split(value).join('<redacted>');
+    if (value === undefined || value.length < 3) continue;
+    text = text.split(value).join('<redacted>');
+    // 服务端常把查询词放进 URL 回显，编码后的形态也要遮住（十六进制大小写不敏感）。
+    const encoded = encodeURIComponent(value);
+    encodedNeedles.add(encoded);
+    encodedNeedles.add(encoded.replace(/%20/g, '+'));
+  }
+  for (const needle of encodedNeedles) {
+    if (needle === '') continue;
+    text = text.replace(new RegExp(escapeRegExp(needle), 'gi'), '<redacted>');
   }
   return text
     .replace(/as_sk_[A-Za-z0-9]+/g, '<redacted-key>')

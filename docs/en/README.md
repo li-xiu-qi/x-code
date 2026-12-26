@@ -3,9 +3,9 @@
   <a href="../zh/README.md">简体中文</a>
 </p>
 
-# Step Code User Guide
+# X Code User Guide
 
-Step Code is a coding agent CLI for the terminal, powered by StepFun's Step model family. The model uses tools to read and write real files and run real commands; results are fed back and the loop continues until the task is done.
+X Code is a terminal coding agent CLI, independently maintained from the Step Code project. The model uses tools to read and write real files and run real commands; results are fed back and the loop continues until the task is done.
 
 This guide follows the order you are likely to need things in. If you are new, start with Quick start.
 
@@ -30,8 +30,8 @@ This guide follows the order you are likely to need things in. If you are new, s
 
 ```bash
 step                    # enter the interactive interface
-step-code -p "<instruction>" # run a single instruction non-interactively
-step-code --continue         # resume the previous session
+x-code -p "<instruction>" # run a single instruction non-interactively
+x-code --continue         # resume the previous session
 ```
 
 Type `/help` in the interactive interface to list every slash command.

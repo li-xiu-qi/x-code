@@ -22,7 +22,7 @@ const schema = z.object({
 const MAX_SNIPPET = 500;
 
 /**
- * 联网搜索工具：多提供商路由（stepfun → tavily → anysearch，全为 key 制），
+ * 联网搜索工具：多提供商路由（顺序见 router.ts DEFAULT_PROVIDER_ORDER，全为 key 制），
  * 失败自动降级，连续失败自动冷却。Step plan 过期后由独立的 key 制服务接管，
  * web_search 不再随订阅状态整体失效（2026-10-12 事故背景；HTML 抓取类提供商
  * 已于 2026-10-13 移除）。
@@ -79,8 +79,9 @@ export const webSearchTool: ToolDef<z.infer<typeof schema>> = {
       })
       .join('\n\n');
 
-    // 来源标注：降级链路的可信度不同，模型引用时应该知道是哪家给的
-    const failedProviderCount = new Set(outcome.attempts.map((a) => a.provider)).size;
+    // 来源标注：只统计真正换过的其他提供商。同一提供商内部换备用 Key 命中不算「降级 N 家」，
+    // 既不误导读者的来源判断，也避免在模型可见文本里暴露多 Key 切换。
+    const failedProviderCount = new Set(outcome.attempts.map((a) => a.provider).filter((p) => p !== outcome.provider)).size;
     const via = `\n\n---\n[via ${outcome.provider}${failedProviderCount > 0 ? `（降级 ${failedProviderCount} 家后命中）` : ''}]`;
     const cachedCount = results.filter((r) => (r.content ?? '').trim().length > 0).length;
     const cacheNote =

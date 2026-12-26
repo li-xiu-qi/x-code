@@ -3,7 +3,7 @@
  * 轻量入口：只处理 --help/--version 和两个无头子命令（doctor/export-debug-zip），
  * ACP 进入独立的协议服务入口，交互和任务命令才加载完整 CLI。
  *
- * 启动性能：`step-code --help` 只加载 commander + buildInfo（< 1s），
+ * 启动性能：`x-code --help` 只加载 commander + buildInfo（< 1s），
  * 不再触发 44 个静态 import 的全量模块树求值。
  */
 import { Command } from 'commander';
@@ -14,10 +14,11 @@ program
   .name('x-code')
   .description('X Code — 支持编程和写作的终端智能体')
   .version(versionLine())
-  // 允许位置参数（用于 `step-code sessions [list|show|delete] <id>` 子命令检测）
+  // 允许位置参数（用于 `x-code sessions [list|show|delete] <id>` 子命令检测）
   .allowExcessArguments(true)
   .allowUnknownOption(true) // doctor config 的 --test-capabilities 是位置参数，不是 commander 选项
   .option('-p, --print [prompt]', '非交互模式：执行单条指令，流式打印结果后退出。prompt 可省略，从 stdin 读取')
+  .option('--prompt-file <path>', '非交互模式：从 UTF-8 文件读取提示词（隐含 -p 非交互，无需再传 -p）')
   .option('--reflect', '非交互模式：回顾指定/最近会话的完整历史，提炼可复用方法论经验后打印退出')
   .option('-C, --cwd <dir>', '指定工作目录，默认当前目录')
   .option('-y, --yolo', '权限模式 yolo：全部工具放行，从不确认')

@@ -1,6 +1,6 @@
 # 技能、插件与 MCP
 
-本页讲三种扩展 step-code 能力的方式：技能（SKILL.md）、插件、外部 MCP server。
+本页讲三种扩展 x-code 能力的方式：技能（SKILL.md）、插件、外部 MCP server。
 
 ## 技能（Skill）
 
@@ -105,17 +105,17 @@ skill_routing_map = "C:/path/to/skill-routing-map.json"
 
 ### 内置技能
 
-`update-config` 随包内置（优先级最低，可被同名技能遮蔽，也可经 `disabled_skills` 排除）：内嵌 config.toml 的真实键表与「副本编辑 → 校验 → 备份 → 覆盖 → `/reload` 路由」变更协议，模型需要查看或修改配置时走它能拿到一手知识，不用猜键名。配套命令行校验入口 `step-code doctor config <路径>`。
+`update-config` 随包内置（优先级最低，可被同名技能遮蔽，也可经 `disabled_skills` 排除）：内嵌 config.toml 的真实键表与「副本编辑 → 校验 → 备份 → 覆盖 → `/reload` 路由」变更协议，模型需要查看或修改配置时走它能拿到一手知识，不用猜键名。配套命令行校验入口 `x-code doctor config <路径>`。
 
 ### 激活统计与增量缓存
 
 用 `/skill usage` 查看当前工作目录的 Skill 激活报表，`/skill usage global` 查看全部会话桶。离线环境使用相同数据：
 
 ```bash
-step-code skill usage              # 当前目录表格
-step-code skill usage global       # 全部会话桶表格
-step-code skill usage json         # 当前目录 JSON
-step-code skill usage global json  # 全部会话桶 JSON
+x-code skill usage              # 当前目录表格
+x-code skill usage global       # 全部会话桶表格
+x-code skill usage json         # 当前目录 JSON
+x-code skill usage global json  # 全部会话桶 JSON
 ```
 
 报表包含累计激活数、近 30 天、近 90 天、首次与最近激活时间、主会话与子 Agent 分项，以及 `tool`、`injection`、`command` 触发类型和当前清单可见性。表格与 JSON 来自同一份聚合结果；离线命令不创建 provider、不访问模型 API。
@@ -198,7 +198,7 @@ my-plugin/
 
 ## MCP
 
-连接外部 MCP server（stdio 方式），把外部工具接进 step-code：
+连接外部 MCP server（stdio 方式），把外部工具接进 x-code：
 
 ```json
 // ~/.step-code/mcp.json

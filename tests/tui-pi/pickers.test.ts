@@ -212,7 +212,7 @@ describe('PickerOverlay', () => {
   });
 });
 
-describe('PickerOverlay 渠道 tab（对标 Ink 版 ModelPicker）', () => {
+describe('PickerOverlay 渠道 tab', () => {
   const CH_A = [
     { value: 'a1', label: 'a-one', description: 'chA' },
     { value: 'a2', label: 'a-two', description: 'chA' },

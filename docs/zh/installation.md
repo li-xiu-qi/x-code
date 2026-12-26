@@ -17,9 +17,9 @@
 | 方式 | 前置 | 装完是什么 | 适合 |
 |------|------|-----------|------|
 | [单文件可执行](#单文件可执行无需-node-环境) | 无 | 一个可执行文件，自带 Node 运行时 | 不想装 Node、想下载即用 |
-| [npm 装 Release tarball](#npm-装-release-tarball) | Node 22+ | 预编译的 `dist/` + npm 管理的 `step` 命令 | 有 Node，想一条命令装好 |
+| [npm 装 Release tarball](#npm-装-release-tarball) | Node 22+ | 预编译的 `dist/` + npm 管理的 `x-code` 命令 | 有 Node，想一条命令装好 |
 | [npm 装源码分支](#npm-装源码分支跟随最新主干) | Node 22+ | 在你机器上编译出的 `dist/` | 要跟最新主干、能接受本机编译 |
-| [从源码安装](#从源码安装) | Node 22+ 与 pnpm | 完整开发环境 + 软链的 `step` | 参与开发、要改代码 |
+| [从源码安装](#从源码安装) | Node 22+ 与 pnpm | 完整开发环境 + 软链的 `x-code` | 参与开发、要改代码 |
 
 ## 单文件可执行（无需 Node 环境）
 
@@ -31,14 +31,14 @@
 | macOS Apple Silicon | [step-code-darwin-arm64](https://github.com/li-xiu-qi/x-code/releases/latest/download/step-code-darwin-arm64) |
 | Linux x64 | [step-code-linux-x64](https://github.com/li-xiu-qi/x-code/releases/latest/download/step-code-linux-x64) |
 
-每个产物附带同名 `.sha256` 校验文件（同路径加 `.sha256` 后缀）。下载后重命名为 `step`（Windows 为 `step.exe`）放进 PATH 即可。
+每个产物附带同名 `.sha256` 校验文件（同路径加 `.sha256` 后缀）。下载后重命名为 `x-code`（Windows 为 `x-code.exe`）放进 PATH 即可。
 
 ```bash
 # macOS / Linux 需要补执行权限
-chmod +x step
+chmod +x x-code
 
 # macOS 从浏览器下载的文件带隔离属性，首次运行前先摘掉
-xattr -d com.apple.quarantine step 2>/dev/null || true
+xattr -d com.apple.quarantine x-code 2>/dev/null || true
 ```
 
 ## npm 装 Release tarball
@@ -50,12 +50,12 @@ npm i -g https://github.com/li-xiu-qi/x-code/releases/latest/download/step-code.
 x-code --version
 ```
 
-tarball 内含预编译的 `dist/`，`npm i -g <url>` 只解包并链接 `bin.step`，**不在你机器上编译，也不拉依赖**。
+tarball 内含预编译的 `dist/`，`npm i -g <url>` 只解包并链接 `bin.x-code`，**不在你机器上编译，也不拉依赖**。
 
 要锁定某个版本、可复现安装时，把 URL 换成该 tag 的带版本号资产，例如：
 
 ```bash
-npm i -g https://github.com/li-xiu-qi/x-code/releases/download/v0.1.2/step-code-0.1.2.tgz
+npm i -g https://github.com/li-xiu-qi/x-code/releases/download/<tag>/x-code-<version>.tgz
 ```
 
 ## npm 装源码分支（跟随最新主干）
@@ -90,16 +90,11 @@ pnpm link --global
 x-code
 ```
 
-想用稳定分支时手动切换：
-
-```bash
-git checkout main
-pnpm install && pnpm build
-```
+默认分支即 `step-code-community`；如需在其他本地分支间切换，切完后重新执行 `pnpm install && pnpm build`。
 
 ## npm 公共 registry（暂不提供）
 
-`step-code` 没有发布到 npm 公共 registry，因此 `npm install -g step-code` 不可用，也没有 `npm update -g step-code`。
+`x-code` 没有发布到 npm 公共 registry，因此 `npm install -g x-code` 不可用，也没有 `npm update -g x-code`。
 
 这是当前阶段的选择而非遗漏：上面几种方式已经覆盖「要不要 Node 环境」「跟版本还是跟主干」的全部组合，而 registry 发布会额外引入账号、发布权限与版本不可撤回等长期承诺。等分发形态稳定后再评估注册。
 
@@ -118,7 +113,7 @@ npm i -g https://github.com/li-xiu-qi/x-code/releases/latest/download/step-code.
 npm i -g github:li-xiu-qi/x-code#step-code-community                                  # 源码分支
 ```
 
-`npm update -g step-code` 对这几种形态不生效——它面向 registry 包，而这里的来源是 git 引用或 URL。
+`npm update -g x-code` 对这几种形态不生效——它面向 registry 包，而这里的来源是 git 引用或 URL。
 
 ### 源码安装升级
 
@@ -140,21 +135,21 @@ pnpm build
 ### npm 装的两种形态
 
 ```bash
-npm uninstall -g step-code
+npm uninstall -g x-code
 ```
 
 ### 源码安装卸载
 
 ```bash
 cd x-code
-pnpm unlink --global   # 移除全局 step 命令
+pnpm unlink --global   # 移除全局 x-code 命令
 ```
 
 配置、会话记录等数据在 `~/.step-code/`，卸载命令不会动它；要彻底清理手动删除该目录。
 
 ## 常见问题
 
-**`step` 命令找不到**：npm 全局装的话，检查 `npm bin -g` 的目录是否在 PATH 里；源码安装则看 `pnpm bin --global`。把对应目录加入 PATH 后重开终端。
+**`x-code` 命令找不到**：npm 全局装的话，检查 `npm bin -g` 的目录是否在 PATH 里；源码安装则看 `pnpm bin --global`。把对应目录加入 PATH 后重开终端。
 
 **分不清自己跑的是哪个版本**：`x-code --version` 的输出形如 `0.1.0 (a1b2c3d 2026-08-03T02:46Z)`，括号里是构建时的 commit 与时间。版本号一个发布周期才动一次，构建标识每次构建都变——这两个信息合起来才能唯一定位一份产物。带 `+dirty` 说明它构建自有未提交改动的工作区，不对应任何一个 commit；只有版本号没有括号，说明构建时拿不到 git 信息（例如从 tarball 构建）。
 
@@ -169,6 +164,6 @@ pnpm unlink --global   # 移除全局 step 命令
 **macOS 提示「无法验证开发者」或直接被拒绝执行**：产物只做了 ad-hoc 签名、未做公证。摘掉隔离属性后即可运行：
 
 ```bash
-xattr -d com.apple.quarantine step
-chmod +x step
+xattr -d com.apple.quarantine x-code
+chmod +x x-code
 ```

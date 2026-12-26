@@ -111,7 +111,7 @@ describe('runAgent 空流/空响应重试', () => {
 
   it('已流出正文后连接中断（terminated）→ 整轮重试：partial 仅在 UI 未落盘，重发不重复（主流 CLI 标准做法）', async () => {
     // 2026-08-05 行为反转：旧守卫「吐字即放弃」会把长回合中途的网络瞬断变成用户必须手动重发的硬错误。
-    // 主流 CLI 参考实现均不做断点续写（流式单向、partial 无法原子回滚），
+    // 流式输出单向、partial 无法原子回滚，因此断流后不做断点续写，
     // 一致采用「整轮丢弃 partial 重试」。partial 正文只在 UI 的 DisplayItem，不进 messages 历史
     // （runTurn 仅在流成功后才 messages.push），故重发不会造成历史重复；UI 靠 retry 事件的
     // boundary note 隔离，重试正文另开 assistant 条目，不续接残文。

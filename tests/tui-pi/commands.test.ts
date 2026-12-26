@@ -165,7 +165,7 @@ describe('formatSessionId', () => {
     const text = formatSessionId(base);
     expect(text).toContain('id：abc123def456');
     // 必须带 -C：会话按 cwd 分桶，换目录恢复会静默新建空会话。
-    expect(text).toContain('step -C /home/ke/proj -r abc123def456');
+    expect(text).toContain('x-code -C /home/ke/proj -r abc123def456');
   });
 
   it('优先显示自定义名，其次 title，都没有标未命名', () => {
@@ -180,12 +180,12 @@ describe('formatSessionId', () => {
 
   it('路径含空格时加引号，否则粘到终端会被拆成两个参数', () => {
     const text = formatSessionId({ ...base, cwd: '/home/ke/my proj' });
-    expect(text).toContain('step -C "/home/ke/my proj" -r abc123def456');
+    expect(text).toContain('x-code -C "/home/ke/my proj" -r abc123def456');
   });
 
   it('Windows 路径原样保留（反斜杠不转义）', () => {
-    const text = formatSessionId({ ...base, cwd: 'C:\\Users\\ke\\proj' });
-    expect(text).toContain('step -C C:\\Users\\ke\\proj -r abc123def456');
+    const text = formatSessionId({ ...base, cwd: 'C:\\Users\\user\\proj' });
+    expect(text).toContain('x-code -C C:\\Users\\user\\proj -r abc123def456');
   });
 
   it('带谱系时附上来源 id', () => {

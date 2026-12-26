@@ -262,7 +262,7 @@ export class Transcript implements Component {
   }
 
   /**
-   * 逐回合折叠旧块为摘要（OOM 第二道防线，设计文档 `前端设计-pi版/20260818-Transcript逐回合折叠与块释放设计.md`）。
+   * 逐回合折叠旧块为摘要（OOM 第二道防线）。
    *
    * 与 {@link trim} 的区别：trim 是删行（触发全屏重绘+清 scrollback，见文件头注释，仅 2000 轮安全阀用）；
    * 本方法是把旧轮次的 tool/thinking 块**折成一行摘要**并 dispose 释放渲染资源，更温和但仍减少行数。

@@ -22,5 +22,8 @@ mcp-test-server/
 .DS_Store
 Thumbs.db
 .idea/
-design/
+# 只忽略仓根的设计草稿目录；docs/en/design、docs/zh/design 若将来要公开不能被静默忽略
+/design/
+# 忽略仓根脚本 mkdtemp 崩溃残留的临时目录（内含本地配置与绝对路径日志）
+/tmp[0-9a-f]*/
 test_file.txt

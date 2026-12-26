@@ -94,7 +94,7 @@ describe('输入与发送一致性（吞字检查）', () => {
 
   it('长路径 + 特殊字符组合不丢内容', () => {
     const h = harness();
-    const src = 'C:\\Users\\ke\\0_Inbox\\解码者：珍妮弗·杜德纳（《史蒂夫·乔布斯传》作者艾萨克森全新力作）.epub';
+    const src = 'C:\\Users\\user\\Documents\\长文件名样本：含中文冒号与特殊字符（括号、《书名号》及间隔号）组合测试.epub';
     h.ed.setText(src);
     h.ed.handleInput('\r');
     expect(h.sent()).toBe(src);

@@ -28,7 +28,7 @@ You do not need to invoke this by hand. Just say something like "spawn sub-agent
 | `run_in_background` | When `true`, the spawn is asynchronous and returns a `task_id` immediately; use `task_output` to retrieve the result |
 | `resume` | A sub-agent session id: continue that session from where it left off, with `prompt` appended as a new instruction to the existing history (no new session is created and the per-session spawn quota is not consumed); the call is refused while the target session is running |
 
-The sub-agent's result string carries its session id — pass that id to `resume` when you need it to keep building on its earlier work. If the summary a sub-agent returns on completion is shorter than 200 characters, one extra turn is appended asking it to expand (at most once), which avoids the "did a lot, reported one sentence" outcome. A sub-agent's full working history is persisted: when it fails or you want to dig into the details, replay it with `step-code subagents show <id>`, or drill in with the `/agents` command in the interactive UI (lists sub-agents spawned by the current session; see [Session management](./sessions.md#subagent-sessions)).
+The sub-agent's result string carries its session id — pass that id to `resume` when you need it to keep building on its earlier work. If the summary a sub-agent returns on completion is shorter than 200 characters, one extra turn is appended asking it to expand (at most once), which avoids the "did a lot, reported one sentence" outcome. A sub-agent's full working history is persisted: when it fails or you want to dig into the details, replay it with `x-code subagents show <id>`, or drill in with the `/agents` command in the interactive UI (lists sub-agents spawned by the current session; see [Session management](./sessions.md#subagent-sessions)).
 
 ### Custom agent definition format
 
@@ -99,7 +99,7 @@ Quota accounting has its own subtlety: illegal requests of the two kinds, depth 
 
 ### Parallel execution
 
-The model can return multiple tool calls in a single turn, and step-code decides what may run in parallel by **resource conflict**: each tool declares its own access surface (no side effects / reads a path / writes a path / globally exclusive), non-conflicting ones run in parallel, conflicting ones run serially, and results are always fed back in call order.
+The model can return multiple tool calls in a single turn, and x-code decides what may run in parallel by **resource conflict**: each tool declares its own access surface (no side effects / reads a path / writes a path / globally exclusive), non-conflicting ones run in parallel, conflicting ones run serially, and results are always fed back in call order.
 
 The access surface of `spawn_agent` depends on the type: `explore` declares no side effects (parallelizable), while `general` declares global exclusivity (serial by nature). So multiple explore sub-agents and multiple read-only read/grep calls run in parallel, while `general` sub-agents, file writes, and `bash` run serially.
 
@@ -107,7 +107,7 @@ Parallel sub-agents are additionally bound by the concurrency limit of `[subagen
 
 ### External agent drivers
 
-Beyond spawning internal sub-agents, `spawn_agent` can also drive external coding CLIs as sub-agents. Just specify the external type in `subagent_type`, and step-code will spawn the corresponding CLI subprocess, parse its output, and collect the result.
+Beyond spawning internal sub-agents, `spawn_agent` can also drive external coding CLIs as sub-agents. Just specify the external type in `subagent_type`, and x-code will spawn the corresponding CLI subprocess, parse its output, and collect the result.
 
 | Type | Driver | Description |
 |------|--------|-------------|
@@ -118,12 +118,12 @@ These types are provided by the built-in registry with no extra configuration. E
 
 ### ACP server mode
 
-`step-code --acp` starts an ACP (Agent Client Protocol) JSON-RPC stdio server, allowing IDEs or external tools to drive step-code via stdin/stdout.
+`x-code --acp` starts an ACP (Agent Client Protocol) JSON-RPC stdio server, allowing IDEs or external tools to drive x-code via stdin/stdout.
 
 Supported methods (client → server):
 
 - `initialize` — version negotiation, returning agentInfo and agentCapabilities
-- `authenticate` — placeholder implementation (step-code does no ACP-layer auth and resolves directly)
+- `authenticate` — placeholder implementation (x-code does no ACP-layer auth and resolves directly)
 - `session/new` — create an agent session; accepts `mcpServers` (stdio/http/sse)
 - `session/prompt` — send a task, run one agent turn, stream `session/update` back
 - `session/cancel` — cancel the current turn (notification)
@@ -143,7 +143,7 @@ Server → client notifications/requests:
 Known boundaries (the corresponding capability is not declared):
 
 - `fs/read_text_file` / `fs/write_text_file` are not implemented. File changes are returned to the editor through `tool_call` content for rendering; the protocol itself has no dedicated diff field.
-- `terminal/*` and `elicitation/*` are not implemented. Shell and ask-user still go through step-code's local tool paths.
+- `terminal/*` and `elicitation/*` are not implemented. Shell and ask-user still go through x-code's local tool paths.
 - MCP: `mcpServers` on `session/new` supports stdio/http/sse, connected with a session-specific prefix and disconnected on `session/close` or process exit. Hot-mounting a new server after session creation is not supported, and unstable transports such as `type:'acp'` are dropped with a stderr warning. ACP mode does not merge plugin-contributed MCP and only reads `~/.step-code/mcp.json`.
 
 ## Orchestration (spawn_agent and dynamic_workflow)

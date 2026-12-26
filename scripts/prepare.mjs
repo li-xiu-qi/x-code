@@ -1,7 +1,7 @@
 /**
  * npm 从 git 源安装时的构建钩子（`npm i -g github:<owner>/<repo>#<branch>`）。
  *
- * 为什么必须是 prepare：`dist/` 不入库，而 `bin.step` 指向 `dist/main.js`。npm 处理 git
+ * 为什么必须是 prepare：`dist/` 不入库，而 `bin.x-code` 指向 `dist/main.js`。npm 处理 git
  * 依赖的顺序是 clone → 安装 devDependencies → 运行 prepare → 按 `files` 打包 → 安装，
  * 只有 prepare 落在「装完 devDependencies、还没打包」这个窗口里。prepack 与
  * prepublishOnly 在这条路径上都不执行——实测只声明 prepack 时，装出来的包里只剩
@@ -99,7 +99,7 @@ const res = spawnSync(process.execPath, [tsc, '-p', join(root, 'tsconfig.json')]
   stdio: 'inherit',
 });
 if (res.status !== 0) {
-  console.error('[prepare] 构建失败，dist/ 未生成，`step` 命令不可用');
+  console.error('[prepare] 构建失败，dist/ 未生成，`x-code` 命令不可用');
   process.exit(res.status ?? 1);
 }
 

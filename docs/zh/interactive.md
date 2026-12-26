@@ -16,7 +16,7 @@ pi-tui 终端界面：顶部欢迎框，中间是会话流（你的输入、模�
 
 工具输出默认折叠为一行摘要（「N 行输出 · Ctrl+O 展开」），定稿入历史后恒为折叠摘要，保证历史紧凑。Ctrl+O 打开全屏查看器：最近的可展开工具输出与思考内容按轮次分组、完整渲染（Markdown/diff 上色/思考斜体），↑↓ 或 `k`/`j` 滚行、PgUp/PgDn 翻屏、←/→ 切轮、Home/`g` 跳顶、End/`G` 跳底、Esc/`q` 或再按 Ctrl+O 关闭；查看器有独立滚动，不影响终端 scrollback。
 
-恢复会话（`step-code -r` / `/resume`）时，历史对话会重新渲染到终端，和实时看起来一致；长会话默认只重放最近若干轮，更早的在顶部提示已折叠。详见[会话管理](./sessions.md#恢复时重放历史内容)。
+恢复会话（`x-code -r` / `/resume`）时，历史对话会重新渲染到终端，和实时看起来一致；长会话默认只重放最近若干轮，更早的在顶部提示已折叠。详见[会话管理](./sessions.md#恢复时重放历史内容)。
 
 ## 斜杠命令
 
@@ -49,7 +49,7 @@ pi-tui 终端界面：顶部欢迎框，中间是会话流（你的输入、模�
 | `/review [--since <时间>] [--commit <hash>] [目录]` | 代码审查，不修改文件。无参审查 `git diff HEAD`；`--since`/`--commit` 指定范围；末尾跟目录限定审查范围。内置规则 + `.step-code/review/rules/*.md` 项目规则叠加。详细见[命令体系](./commands.md#review-命令) |
 | `/usage [--all] [-d\|-w\|-m] [数量]` | 按模型分组展示本会话的 token 用量与缓存命中率；`--all` 汇总本工作目录全部会话（含无快照的崩溃残留会话）；`-d` / `-w` / `-m` 按日 / 周 / 月汇总全部会话的时间分布（每行一个时间段，带轮次、总量、占比与横条），可跟数字指定回看量（如 `-m 6` 看 6 个月），缺省 14 天 / 8 周 / 2 个月。时间按本机日历切分，周从周一起算；token 到十亿自动换算为 B。时间统计走增量缓存：首次建立索引需十几秒（有提示），之后即时。只读，忙碌时也可即时执行。按模型的主表之外，凡统计窗口内有子 agent 往返，另附一张子 agent 附表：按子会话持久 id 分组列出轮次、计费量、总量与用过的模型（id 截断到 8 位，可在 subagents/ 目录下定位对应快照）；子会话的计费总量同时随快照落盘（`tokensUsed` 字段），交互式跑完也能事后查询 |
 | `/cache [global]` | 反推各模型缓存能活多久：按间隔档（<1m / 5m / 10m / 30m / 1h / 2h）给出「缓存覆盖了上下文一半以上」的轮次占比、半衰点与未命中归因。与 `/usage` 互补——后者答「花了多少」，这里答「为什么某一轮全量重传了」。判存活用覆盖率（命中量/上下文总量）而非「命中几个 token」：前缀被截断到只剩开头一小段时仍算命中，但大部分上下文要重传，成本上等于没缓存。归因把「真过期」与换模型、压缩、信封变化、延续 miss 分开，只有前者算 TTL。间隔超 2 小时或短于 5 秒的样本不计入。需要升级后产生的新会话才有数据；`global` 参数提示改用命令行 `step cache global` 做跨桶统计 |
-| `/id` | 显示当前会话的 id 与可直接粘贴的恢复命令。恢复命令带 `-C <工作目录>`：会话按工作目录分桶存储（`~/.step-code/sessions/<sha1(cwd) 前 16 位>/<id>.json`），换目录执行 `step -r <id>` 会找不到并静默新建空会话。有自定义名时一并显示，从别的会话 fork 或派生的会附带来源 id |
+| `/id` | 显示当前会话的 id 与可直接粘贴的恢复命令。恢复命令带 `-C <工作目录>`：会话按工作目录分桶存储（`~/.step-code/sessions/<sha1(cwd) 前 16 位>/<id>.json`），换目录执行 `x-code -r <id>` 会找不到并静默新建空会话。有自定义名时一并显示，从别的会话 fork 或派生的会附带来源 id |
 | `/resume [id]`（别名 `/sessions`） | 无参打开交互式会话选择器（只列主会话），带 id 直接恢复 |
 | `/lang [zh\|en]` | 无参显示当前语言，带参切换中英文界面并写回 `config.toml` 的 `language` |
 | `/memory [on\|off]` | 记忆观察池：无参列出当前观察（全局 + 项目两层，含索引用量与待修复文件）；`on`/`off` 开关并写回 `config.toml` 的 `[memory] enabled`。默认关闭；观察不直接生效，定期回顾确认后才晋升规范层 |
@@ -180,7 +180,7 @@ manual / auto 下需要确认时弹出竖向编号列表，四个选项：
 
 ## 会话选择器
 
-`/resume` 无参（或命令行 `step-code -r` 不带 id）打开交互式会话选择器：↑↓ 移动（**循环回卷**，与渠道管理面板到头停住的 ↑↓ 不同；分页翻页看完全部会话）、直接打字模糊搜索、Enter 恢复、Esc 取消，Delete/Ctrl+D 删除高亮会话（`[y/N]` 二次确认，当前会话不可删），按 r 重命名高亮会话（改名不影响排序，命令行 `step-code sessions rename <id> <名字>` 等价）。`/resume <id>` 文本直切。`/sessions` 是 `/resume` 的别名，行为完全相同；只读列出会话走命令行 `step-code sessions list`。当前目录没有历史会话时只提示、不开选择器。权限模式与模型随会话持久化，恢复时读回。详见[会话管理](./sessions.md#交互式会话选择器命令行--r-与界面内-resume-通用)。
+`/resume` 无参（或命令行 `x-code -r` 不带 id）打开交互式会话选择器：↑↓ 移动（**循环回卷**，与渠道管理面板到头停住的 ↑↓ 不同；分页翻页看完全部会话）、直接打字模糊搜索、Enter 恢复、Esc 取消，Delete/Ctrl+D 删除高亮会话（`[y/N]` 二次确认，当前会话不可删），按 r 重命名高亮会话（改名不影响排序，命令行 `x-code sessions rename <id> <名字>` 等价）。`/resume <id>` 文本直切。`/sessions` 是 `/resume` 的别名，行为完全相同；只读列出会话走命令行 `x-code sessions list`。当前目录没有历史会话时只提示、不开选择器。权限模式与模型随会话持久化，恢复时读回。详见[会话管理](./sessions.md#交互式会话选择器命令行--r-与界面内-resume-通用)。
 
 ## 切换模型
 
@@ -191,7 +191,7 @@ manual / auto 下需要确认时弹出竖向编号列表，四个选项：
 - 模型正在工作（busy/streaming）时拒绝切换并提示。
 - 当前会话已有历史时，选择器顶部会警告「切换模型会使已有 prompt cache 失效，`/new` 开新会话可避免额外 token 消耗」。
 
-`/model <别名>` 是文本直切，跳过选择器。两种方式确认后都会按别名的合并配置重建 provider，上下文窗口随之跟随，状态栏显示新模型的显示名。确认后会把 config.toml 顶层 `model` 一并更新为所选别名，下次启动新会话即沿用（`step-code --model` 命令行覆盖与 `/resume` 恢复旧会话两种情况不写回）。
+`/model <别名>` 是文本直切，跳过选择器。两种方式确认后都会按别名的合并配置重建 provider，上下文窗口随之跟随，状态栏显示新模型的显示名。确认后会把 config.toml 顶层 `model` 一并更新为所选别名，下次启动新会话即沿用（`x-code --model` 命令行覆盖与 `/resume` 恢复旧会话两种情况不写回）。
 
 **Shift+Enter 仅本会话切换**：在选择器里按 Shift+Enter 确认模型切换但不写回 config.toml——适合「这轮试试别的模型，下次还是用原来的」的场景。Enter 是「切换并设为默认」，Shift+Enter 是「切换仅本会话」。
 
@@ -221,7 +221,7 @@ manual / auto 下需要确认时弹出竖向编号列表，四个选项：
 
 ### 删除渠道
 
-面板里 D 删除的是 config.toml 里的自定义渠道：确认后把 `[providers.<id>]` 整节与它名下的全部 `[models.<别名>]` 整节一并摘除（顶层 `model` 指针若指向被删别名也一并清除），写前自动时间戳备份、写完自动 `step-code doctor config` 校验、失败回滚。删除当前生效渠道时本会话的 provider 实例在内存中继续可用，重启或切换后失效；删除后 `/reload` 让配置全面生效。
+面板里 D 删除的是 config.toml 里的自定义渠道：确认后把 `[providers.<id>]` 整节与它名下的全部 `[models.<别名>]` 整节一并摘除（顶层 `model` 指针若指向被删别名也一并清除），写前自动时间戳备份、写完自动 `x-code doctor config` 校验、失败回滚。删除当前生效渠道时本会话的 provider 实例在内存中继续可用，重启或切换后失效；删除后 `/reload` 让配置全面生效。
 
 ### 新增渠道（/provider add）
 
@@ -255,18 +255,18 @@ Step 3.x 系列是恒思考模型，响应会带思考过程。TUI 无条件渲�
 
 ```bash
 step                          # 交互式（进 TUI 界面，默认 manual 权限）
-step-code -p "在 src 下找出所有 TODO"          # 非交互：执行单条指令后退出
-step-code --yolo -p "重命名 a.txt 为 b.txt"    # --yolo 全放行 / --auto 写放行（非交互写操作需要其一）
-step-code --continue -p "继续上次的任务"       # 会话续接（-c）
-step-code --session <id>                     # 恢复指定会话
-step-code --resume                           # 打开交互式会话选择器（-r [id]）
-step-code --provider anthropic -p "..."      # 切换服务商预设
-step-code --model step-3.7-flash -p "..."   # 指定模型
-step -C /path/to/project -p "..."       # 指定工作目录
-step-code --output-format stream-json -p "..."   # 每事件一行 JSON
-step-code sessions list                      # 无头子命令：会话管理
-step-code doctor config [path]               # 校验 config.toml（退出码 0/1）
-step-code export-debug-zip [sessionId]       # 导出调试包
+x-code -p "在 src 下找出所有 TODO"          # 非交互：执行单条指令后退出
+x-code --yolo -p "重命名 a.txt 为 b.txt"    # --yolo 全放行 / --auto 写放行（非交互写操作需要其一）
+x-code --continue -p "继续上次的任务"       # 会话续接（-c）
+x-code --session <id>                     # 恢复指定会话
+x-code --resume                           # 打开交互式会话选择器（-r [id]）
+x-code --provider anthropic -p "..."      # 切换服务商预设
+x-code --model step-3.7-flash -p "..."   # 指定模型
+x-code -C /path/to/project -p "..."       # 指定工作目录
+x-code --output-format stream-json -p "..."   # 每事件一行 JSON
+x-code sessions list                      # 无头子命令：会话管理
+x-code doctor config [path]               # 校验 config.toml（退出码 0/1）
+x-code export-debug-zip [sessionId]       # 导出调试包
 ```
 
 | 参数 | 说明 |
@@ -284,7 +284,7 @@ step-code export-debug-zip [sessionId]       # 导出调试包
 | `--reflect` | 非交互跑 /reflect（配合 `-c` / `--session`） |
 | `-V, --version` / `-h, --help` | 版本号 / 帮助 |
 
-无头子命令（不进 TUI）：`step-code sessions list`、`step-code sessions show <id>`、`step-code sessions delete <id>`、`step-code sessions rename <id> <名字>`、`step-code doctor config [path]`、`step-code export-debug-zip [sessionId]`。`doctor config` 与 `export-debug-zip` 都在读配置之前执行，配置坏了也能校验、也能导出调试包。
+无头子命令（不进 TUI）：`x-code sessions list`、`x-code sessions show <id>`、`x-code sessions delete <id>`、`x-code sessions rename <id> <名字>`、`x-code doctor config [path]`、`x-code export-debug-zip [sessionId]`。`doctor config` 与 `export-debug-zip` 都在读配置之前执行，配置坏了也能校验、也能导出调试包。
 
 ## 自定义命令与 review 规则
 
@@ -293,11 +293,11 @@ step-code export-debug-zip [sessionId]       # 导出调试包
 ## 非交互模式
 
 ```bash
-step-code -p "指令"                        # 执行完退出，结果走 stdout，工具/错误走 stderr
-step-code --yolo -p "重命名 a.txt 为 b.txt"
-step-code -p --output-format stream-json "..."   # 每事件一行 JSON，供程序消费
+x-code -p "指令"                        # 执行完退出，结果走 stdout，工具/错误走 stderr
+x-code --yolo -p "重命名 a.txt 为 b.txt"
+x-code -p --output-format stream-json "..."   # 每事件一行 JSON，供程序消费
 ```
 
-非交互模式可进管道：`step-code -p "总结这个文件" < README.md`，assistant 输出在 stdout，可直接接下游命令。
+非交互模式可进管道：`x-code -p "总结这个文件" < README.md`，assistant 输出在 stdout，可直接接下游命令。
 
 要用程序消费运行过程（事件信封、全部事件类型、版本兼容规则），见 [stream-json 事件流](./stream-json.md)。

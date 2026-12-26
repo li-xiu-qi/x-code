@@ -514,8 +514,8 @@ export async function* runAgent(opts: RunAgentOptions): AsyncGenerator<AgentEven
    * ② 占用回到阈值线下就清除本值（`!shouldCompact(preflightUsed)` 分支），
    *    用户 /compact、历史截断之后压缩立刻恢复可用。
    *
-   * 与 Kimi Code 的 `lastCompactedTokenCount` 是同一思路（见
-   * targets/COMPARISON-token计数与压缩阈值四家对比.md）。
+   * 用「上次压完后的真实占用」作基准：既能在窗口本身超预算时及时停手，
+   * 也能在占用回落到阈值线下后自动恢复压缩。
    */
   let lastCompactedUsed: number | undefined;
   /**

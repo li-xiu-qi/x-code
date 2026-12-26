@@ -405,6 +405,55 @@ describe('routedWebSearch 降级', () => {
       routedWebSearch({ query: 'x', n: 5, searchCfg: { providers: ['tavily'] }, session: SESSION, healthPath }),
     ).rejects.toThrow(SearchProviderError);
   });
+
+  it('全部失败与冷却跳过的聚合报错不暴露凭据编号、份数，保留状态码与冷却原因', async () => {
+    const k1 = 'fake-pool-key-alpha-001';
+    const k2 = 'fake-pool-key-beta-002';
+    vi.stubGlobal('fetch', async (_url: unknown, init?: RequestInit) => {
+      const auth = String((init!.headers as Record<string, string>).Authorization);
+      // 两把 key 回不同错误，验证同家不同原因仍能看到，但不暴露槽位编号
+      return auth.includes('alpha')
+        ? new Response('invalid key', { status: 401 })
+        : new Response('too many requests', { status: 429 });
+    });
+    const cfg = { providers: ['anysearch'], anysearch: { key: k1, keys: [k2] } };
+    await expect(
+      routedWebSearch({ query: 'q', n: 2, searchCfg: cfg, session: SESSION, healthPath }),
+    ).rejects.toThrow(/全部搜索提供商失败（1 家）：anysearch: \[auth\] HTTP 401/);
+
+    // 换个新 healthPath 单独验证冷却跳过路径（429 立即冷却）
+    const cooldownHealth = join(base, 'cooldown-health.json');
+    vi.stubGlobal('fetch', async () => new Response('too many requests', { status: 429 }));
+    const args = { query: 'q', n: 2, searchCfg: cfg, session: SESSION, healthPath: cooldownHealth };
+    await routedWebSearch(args).catch(() => undefined);
+    const second = await routedWebSearch(args).catch((e: unknown) => e);
+    const msg = (second as Error).message;
+    expect(msg).not.toMatch(/anysearch#\d/);
+    expect(msg).not.toContain('次尝试');
+    expect(msg).toContain('冷却中');
+    expect(msg).toContain('429');
+    expect(msg).toContain('秒后重试');
+  });
+
+  it('异常回显 URL 编码后的查询词也会脱敏', async () => {
+    const query = '内部代号检索词9527';
+    const encoded = encodeURIComponent(query);
+    vi.stubGlobal('fetch', async () => new Response(JSON.stringify({
+      error: { message: `bad request url=https%3A%2F%2Fx.test%2F%3Fq%3D${encoded}` },
+    }), { status: 401 }));
+    const result = await routedWebSearch({
+      query,
+      n: 2,
+      searchCfg: { providers: ['anysearch'], anysearch: { key: 'k' } },
+      session: SESSION,
+      healthPath,
+    }).then(() => null, (error: unknown) => error);
+    expect(result).toBeInstanceOf(SearchProviderError);
+    const message = (result as Error).message;
+    expect(message).not.toContain(encoded);
+    expect(message).not.toContain(query);
+    expect(message).toContain('<redacted>');
+  });
 });
 
 describe('SearchHealth 同进程并发实例', () => {

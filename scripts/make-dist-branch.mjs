@@ -39,7 +39,7 @@ const distPkg = {
   version: pkg.version,
   description: pkg.description,
   type: 'module',
-  bin: { step: 'step.mjs' },
+  bin: { 'x-code': 'step.mjs', xcode: 'step.mjs' },
   files: ['step.mjs', 'licenses', 'LICENSE'],
   engines: pkg.engines,
   repository: pkg.repository,

@@ -596,7 +596,7 @@ const zh = {
     '[models.{alias}] 的 provider = "{channel}" 是协议名而非渠道 id，该别名已失效；请先声明 [providers.{channel}] 再引用',
   'app.config.warn.aliasChannelInvalid': '[models.{alias}] 引用的渠道 [providers.{channel}] 因 type 非法被忽略，该别名连带失效',
   'app.config.warn.hookEventInvalid': '[[hooks]] 第 {index} 条的 event 缺失或非法（应为 {allowed}），该条已忽略',
-  'app.config.ignoredBadFile': '配置文件解析失败，本次以内置默认配置运行（{path}）：\n{message}\n修好后重启生效；也可用 step-code doctor config 校验。',
+  'app.config.ignoredBadFile': '配置文件解析失败，本次以内置默认配置运行（{path}）：\n{message}\n修好后重启生效；也可用 x-code doctor config 校验。',
   'app.agent.activityError': '错误:{message}',
 
   // --- /reload 配置热重载反馈 ---
@@ -1418,7 +1418,7 @@ const en: Record<keyof typeof zh, string> = {
     '[models.{alias}] references channel [providers.{channel}], which was ignored due to an invalid type; this alias is inactive as a result',
   'app.config.warn.hookEventInvalid': '[[hooks]] entry #{index} has a missing or invalid event (expected {allowed}); the entry was ignored',
   'app.config.ignoredBadFile':
-    'Failed to parse your config file; running with built-in defaults this session ({path}):\n{message}\nFix it and restart to take effect; you can also validate with step-code doctor config.',
+    'Failed to parse your config file; running with built-in defaults this session ({path}):\n{message}\nFix it and restart to take effect; you can also validate with x-code doctor config.',
   'app.agent.activityError': 'error:{message}',
 
   // --- /reload config hot-reload feedback ---
@@ -1564,17 +1564,17 @@ const en: Record<keyof typeof zh, string> = {
   'cmd.helpText.line': '/{name}{alias} — {describe}',
 
   'cli.sessions.line': '{id}  {title}  {updated}  {count} msgs',
-  'cli.sessions.showUsage': 'Usage: step-code sessions show <id>',
+  'cli.sessions.showUsage': 'Usage: x-code sessions show <id>',
   'cli.sessions.label.title': 'Title: ',
   'cli.sessions.label.model': 'Model: ',
   'cli.sessions.label.created': 'Created: ',
   'cli.sessions.label.updated': 'Updated: ',
   'cli.sessions.label.count': 'Messages: ',
-  'cli.sessions.deleteUsage': 'Usage: step-code sessions delete <id>',
+  'cli.sessions.deleteUsage': 'Usage: x-code sessions delete <id>',
   'cli.sessions.deleted': 'Deleted session {id}',
   'cli.sessions.deletedCascade': 'Also deleted {count} subagent session(s) (locked ones skipped)',
   'cli.sessions.deleteFailed': 'Delete failed or session not found: {id}',
-  'cli.sessions.renameUsage': 'Usage: step-code sessions rename <id> <new name> (to clear a custom name, save empty in the session picker)',
+  'cli.sessions.renameUsage': 'Usage: x-code sessions rename <id> <new name> (to clear a custom name, save empty in the session picker)',
   'cli.sessions.renamed': 'Renamed session {id} to "{name}"',
   'cli.sessions.renameFailed': 'Rename failed or session not found: {id}',
   'cli.sessions.unknownSub': 'Unknown subcommand: {sub} (available: list / show <id> / delete <id> / rename <id> <name>)',
@@ -1584,8 +1584,8 @@ const en: Record<keyof typeof zh, string> = {
   'cli.subagents.label.status': 'Status: ',
   'cli.subagents.label.parent': 'Parent: ',
   'cli.subagents.label.depth': 'Depth: ',
-  'cli.subagents.showUsage': 'Usage: step-code subagents show <id>',
-  'cli.subagents.deleteUsage': 'Usage: step-code subagents delete <id>',
+  'cli.subagents.showUsage': 'Usage: x-code subagents show <id>',
+  'cli.subagents.deleteUsage': 'Usage: x-code subagents delete <id>',
   'cli.subagents.deleted': 'Deleted subagent session {id}',
   'cli.subagents.deleteFailed': 'Delete failed or subagent session not found: {id}',
   'cli.subagents.locked': 'Subagent session {id} is running (active lock held); delete refused.',

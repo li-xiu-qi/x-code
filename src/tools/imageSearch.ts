@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { searchHttpError } from './searchError.js';
+import { sanitizeMessage } from './search/health.js';
 import { resolveSearchToolEndpoint } from './searchBase.js';
 import { fail, ok, type ToolContext, type ToolDef } from './types.js';
 
@@ -211,14 +212,24 @@ export const imageSearchTool: ToolDef<z.infer<typeof schema>> = {
     }
 
     const errors: string[] = [];
+    const redact = [
+      input.query,
+      ctx.apiKey,
+      sc?.key,
+      sc?.web?.key,
+      sc?.doubao?.key,
+      sc?.tavily?.key,
+      process.env.DOUBAO_SEARCH_API_KEY,
+      process.env.TAVILY_API_KEY,
+    ];
     for (const a of attempts) {
       try {
         const r = await a.run();
         if (r.ok) return ok(`${r.text}\n\n[via ${r.via}]`);
-        errors.push(`${a.name}: ${r.error}`);
+        errors.push(`${a.name}: ${sanitizeMessage(r.error, redact)}`);
       } catch (e) {
         if (ctx.signal?.aborted) return fail('用户中断，图片搜索已取消。');
-        errors.push(`${a.name}: ${(e as Error).message}`);
+        errors.push(`${a.name}: ${sanitizeMessage((e as Error).message, redact)}`);
       }
     }
     return fail(`图片搜索全部失败：${errors.join('；')}`);

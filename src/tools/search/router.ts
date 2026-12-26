@@ -38,6 +38,7 @@ export interface RoutedSearchArgs {
 
 export interface SearchAttempt {
   readonly provider: string;
+  /** 内部凭据槽位序号，仅供结构化调用方诊断；不写入模型可见的聚合报错。 */
   readonly credential?: number;
   readonly error: string;
 }
@@ -157,10 +158,6 @@ function cooldownError(last: SearchFailureRecord | undefined, cooldownUntil: num
   return `冷却中（最近失败：${last.kind}${status}${code} ${last.message}${endpoint}；约 ${seconds} 秒后重试）`.slice(0, 500);
 }
 
-function attemptLabel(provider: string, credential: number | undefined): string {
-  return credential === undefined ? provider : `${provider}#${credential}`;
-}
-
 /** 执行路由搜索。全部失败时抛 SearchProviderError('http', 聚合原因)。 */
 export async function routedWebSearch(args: RoutedSearchArgs): Promise<RoutedSearchOutcome> {
   const chain = buildChain(args.searchCfg, args.session, args.category);
@@ -187,7 +184,13 @@ export async function routedWebSearch(args: RoutedSearchArgs): Promise<RoutedSea
       return { hits, provider: provider.name, attempts };
     } catch (e) {
       if (args.signal?.aborted) throw e;
-      if (e instanceof SearchProviderError && e.kind === 'fatal') throw e;
+      if (e instanceof SearchProviderError && e.kind === 'fatal') {
+        // 审核拦截不降级、不记冷却，但服务端错误体可能回显查询词或 Key，上抛前必须脱敏。
+        throw new SearchProviderError('fatal', sanitizeMessage(e.message, [args.query, key]), e.status, {
+          code: e.code,
+          endpoint: e.endpoint,
+        });
+      }
       const err = e instanceof SearchProviderError ? e : new SearchProviderError('network', (e as Error).message);
       health.recordFailure(healthKey, err, Date.now(), [args.query, key]);
       const message = sanitizeMessage(err.message, [args.query, key]);
@@ -197,7 +200,16 @@ export async function routedWebSearch(args: RoutedSearchArgs): Promise<RoutedSea
       args.signal?.removeEventListener('abort', onParentAbort);
     }
   }
-  const detail = attempts.map((a) => `${attemptLabel(a.provider, a.credential)}: ${a.error}`).join('；');
-  const providerCount = new Set(attempts.map((a) => a.provider)).size;
-  throw new SearchProviderError('http', `全部搜索提供商失败（${providerCount} 家，${attempts.length} 次尝试）：${detail}`);
+  // 模型可见报错按 provider 归并：不暴露凭据编号（#1/#2）与凭据总数（尝试次数），
+  // 保留每家失败的状态码与脱敏原因，同家不同错误最多列两条。
+  const byProvider = new Map<string, string[]>();
+  for (const a of attempts) {
+    const list = byProvider.get(a.provider) ?? [];
+    if (!list.includes(a.error)) list.push(a.error);
+    byProvider.set(a.provider, list);
+  }
+  const detail = [...byProvider.entries()]
+    .map(([name, errors]) => `${name}: ${errors.slice(0, 2).join('；另：')}`)
+    .join('；');
+  throw new SearchProviderError('http', `全部搜索提供商失败（${byProvider.size} 家）：${detail}`.slice(0, 1500));
 }

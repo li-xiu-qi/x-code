@@ -64,7 +64,9 @@ describe('resolvePlatformAssetName', () => {
 });
 
 describe('isSeaInstallation / resolveStepExecutablePath', () => {
-  it('step.exe 与 step 判定为 SEA', () => {
+  it('x-code / xcode / step 可执行文件判定为 SEA', () => {
+    expect(isSeaInstallation('C:/tools/x-code.exe')).toBe(true);
+    expect(isSeaInstallation('/usr/local/bin/x-code')).toBe(true);
     expect(isSeaInstallation('C:/tools/step.exe')).toBe(true);
     expect(isSeaInstallation('/usr/local/bin/step')).toBe(true);
   });

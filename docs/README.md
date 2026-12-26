@@ -3,9 +3,9 @@
   <a href="./zh/README.md">简体中文</a>
 </p>
 
-# Step Code Documentation
+# X Code Documentation
 
-Step Code is a coding agent CLI for the terminal, powered by StepFun's Step model family.
+X Code is a terminal coding agent CLI independently maintained from the `step-code-explore` branch of Step Code.
 
 Pick a language above, or jump straight in:
 

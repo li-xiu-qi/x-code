@@ -227,7 +227,7 @@ export function routesToActiveSubagent(activeSubagent: string | null, text: stri
 const COMPACT_KEEP_RECENT = 6;
 
 /**
- * Transcript 逐回合折叠参数（OOM 第二道防线，设计文档 `前端设计-pi版/20260818-Transcript逐回合折叠与块释放设计.md`）。
+ * Transcript 逐回合折叠参数（OOM 第二道防线）。
  *
  * - FOLD_KEEP_RECENT_TURNS：折叠后保留的最近完整轮数。30 是基于日常使用中长会话占比与折叠成本权衡的取值。
  * - FOLD_TRIGGER_TURNS：触发闸门。折叠顶部旧块会改行号、可能触发一次全屏重绘+清 scrollback，
@@ -990,8 +990,8 @@ export class PiChat {
       const hb = readHeartbeat(diagDir());
       const resumeHint =
         hb !== null && hb.pid === ungraceful.pid
-          ? `死在半路的会话是 ${hb.sessionId}（${hb.cwd}），恢复命令：step-code -r ${hb.sessionId}`
-          : '恢复命令见退出时提示（step-code -r <会话id>）。';
+          ? `死在半路的会话是 ${hb.sessionId}（${hb.cwd}），恢复命令：x-code -r ${hb.sessionId}`
+          : '恢复命令见退出时提示（x-code -r <会话id>）。';
       this.push({
         kind: 'note',
         text: `检测到上次运行（pid ${ungraceful.pid}，${when}）未正常退出：没有留下任何退出记录。` +

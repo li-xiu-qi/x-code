@@ -26,7 +26,7 @@ describe('建链命中', () => {
   });
 
   it('Windows 盘符路径（反斜杠）建链', () => {
-    const out = linkifyAbsolutePaths('文件在 C:\\Users\\ke\\notes\\readme.md 里');
+    const out = linkifyAbsolutePaths('文件在 C:\\Users\\user\\notes\\readme.md 里');
     expect(hasLink(out)).toBe(true);
   });
 

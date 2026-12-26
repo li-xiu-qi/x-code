@@ -31,7 +31,7 @@ import { getLocale } from '../i18n.js';
  * 分行而不是一行，是为了让复制 id 和复制命令互不干扰（终端按行选择）。
  *
  * **恢复命令必须带 cwd**：会话按工作目录分桶存（`<baseDir>/<sha1(cwd)>/<id>.json`），
- * `store.resume(cwd, id)` 只在该 cwd 的桶里找。换目录执行 `step -r <id>` 会找不到
+ * `store.resume(cwd, id)` 只在该 cwd 的桶里找。换目录执行 `x-code -r <id>` 会找不到
  * 并静默新建一个空会话——这是最容易踩的坑，所以命令里显式写 `-C`。
  */
 export function formatSessionId(info: {
@@ -50,7 +50,7 @@ export function formatSessionId(info: {
   const lines = [
     display !== undefined ? `会话：${display}` : '会话（未命名）',
     `id：${info.id}`,
-    `恢复：step -C ${cwdArg} -r ${info.id}`,
+    `恢复：x-code -C ${cwdArg} -r ${info.id}`,
   ];
   // fork 来源值得带上：排查「这个会话是从哪分出来的」时不用再翻快照。
   if (info.forkedFrom !== undefined) lines.push(`分叉自：${info.forkedFrom}`);

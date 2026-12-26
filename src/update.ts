@@ -41,7 +41,7 @@ const UPDATE_CHECK_TIMEOUT_MS = 1_500;
 const UPDATE_INSTALL_TIMEOUT_MS = 120_000;
 const SMOKE_TIMEOUT_MS = 15_000;
 
-const SEA_BIN_NAMES = ['step', 'step.exe'] as const;
+const SEA_BIN_NAMES = ['x-code', 'x-code.exe', 'xcode', 'xcode.exe', 'step', 'step.exe'] as const;
 
 interface ReleaseAsset {
   name: string;
@@ -136,7 +136,7 @@ export function compareReleaseVersions(left: string, right: string): number {
 // 形态判定与路径
 // ---------------------------------------------------------------------------
 
-/** 当前进程是否 SEA 单文件形态（execPath 本身是 step/step.exe）。 */
+/** 当前进程是否 SEA 单文件形态（execPath 本身是 x-code/xcode 或旧名 step/step.exe）。 */
 export function isSeaInstallation(execPath: string = process.execPath): boolean {
   const name = basename(execPath).toLowerCase();
   return (SEA_BIN_NAMES as readonly string[]).includes(name);

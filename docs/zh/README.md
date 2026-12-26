@@ -3,9 +3,9 @@
   <a href="./README.md">简体中文</a>
 </p>
 
-# Step Code 使用指南
+# X Code 使用指南
 
-Step Code 是终端里的编码 agent CLI，由阶跃星辰 Step 系列模型驱动。模型通过工具直接读写真实文件、执行真实命令，结果回灌后继续推进，直到任务完成。
+X Code 是终端里的编码 agent CLI，由 Step Code 分支独立维护。模型通过工具直接读写真实文件、执行真实命令，结果回灌后继续推进，直到任务完成。
 
 本指南按使用路径组织，建议新用户从快速开始读起。
 
@@ -29,8 +29,8 @@ Step Code 是终端里的编码 agent CLI，由阶跃星辰 Step 系列模型驱
 
 ```bash
 step                    # 进入交互界面
-step-code -p "指令"          # 非交互执行单条指令
-step-code --continue         # 续接上次会话
+x-code -p "指令"          # 非交互执行单条指令
+x-code --continue         # 续接上次会话
 ```
 
 交互界面里输入 `/help` 查看全部斜杠命令。

@@ -70,7 +70,8 @@ describe('NODE_ENV 分流的加载结构约束', () => {
 
   it('package.json 的 bin 指向引导产物 dist/main.js', () => {
     const pkg = JSON.parse(read('package.json')) as { bin: Record<string, string> };
-    expect(pkg.bin['step']).toBe('dist/main.js');
+    expect(pkg.bin['x-code']).toBe('dist/main.js');
+    expect(pkg.bin['step']).toBeUndefined();
   });
 
   it('堆重启动的环境恢复先于堆充足早退', () => {

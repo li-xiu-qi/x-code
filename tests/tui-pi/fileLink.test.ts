@@ -21,7 +21,7 @@ const win32 = process.platform === 'win32';
 describe('isSafeLinkPath', () => {
   it('普通路径安全', () => {
     expect(isSafeLinkPath('src/main.ts')).toBe(true);
-    expect(isSafeLinkPath('C:\\Users\\ke\\a b\\c.ts')).toBe(true);
+    expect(isSafeLinkPath('C:\\Users\\user\\a b\\c.ts')).toBe(true);
   });
 
   it('空串与含控制字符的路径不安全', () => {
@@ -41,10 +41,10 @@ describe('buildFileUrl / fileUrlToPath round-trip', () => {
   });
 
   it.skipIf(!win32)('Windows 绝对路径（反斜杠原样保留在载荷里）', () => {
-    const url = buildFileUrl('C:\\Users\\ke\\a.ts');
-    expect(url).toBe(`${FILE_LINK_SCHEME}C%3A%5CUsers%5Cke%5Ca.ts`);
+    const url = buildFileUrl('C:\\Users\\user\\a.ts');
+    expect(url).toBe(`${FILE_LINK_SCHEME}C%3A%5CUsers%5Cuser%5Ca.ts`);
     // 盘符路径是绝对的，resolve 直通不拼 cwd
-    expect(fileUrlToPath(url!, 'D:\\other')).toBe('C:\\Users\\ke\\a.ts');
+    expect(fileUrlToPath(url!, 'D:\\other')).toBe('C:\\Users\\user\\a.ts');
   });
 
   it('相对路径按 cwd 解析（这是自定义 scheme 相对 file:// 的关键收益）', () => {

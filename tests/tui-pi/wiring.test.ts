@@ -367,7 +367,7 @@ describe('PiChat 接线：compaction 后重建 Transcript（OOM 根因修复）'
 
 describe('PiChat 接线：逐回合折叠旧块（OOM 第二道防线）', () => {
   /**
-   * 2026-08-18 加。设计文档 `前端设计-pi版/20260818-Transcript逐回合折叠与块释放设计.md`。
+   * 2026-08-18 加的逐回合折叠接线回归。
    * finishTurn 每回合边界调用 transcript.foldOldTurns，超闸门时折旧轮 tool/thinking 为摘要释放内存。
    * 本条盯接线存在，沿用本文件源码扫描口径。
    */
@@ -381,8 +381,8 @@ describe('PiChat 接线：逐回合折叠旧块（OOM 第二道防线）', () =>
 
 describe('PiChat 接线：busy ↑ 取回排队单条', () => {
   /**
-   * 2026-08-18 加。设计文档 `前端设计-pi版/20260817-前端交互对标ink的5项差距与收口.md` 第 2 项。
-   * busy + 空输入时 ↑ 取回队列尾部一条进输入框编辑（Ink 版 PromptInput.onRecallQueued）。
+   * 2026-08-18 加。
+   * busy + 空输入时 ↑ 取回队列尾部一条进输入框编辑。
    * 系统合成注入不给取回。沿用本文件源码扫描口径。
    */
   it('editor.onUpArrow 绑定了 recallQueuedOne 方法', () => {

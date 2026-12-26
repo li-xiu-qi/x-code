@@ -21,7 +21,7 @@ You page through history with the terminal's native scrollback (wheel or scrollb
 
 Tool output is collapsed by default into a one-line summary ("N lines of output · Ctrl+O to expand"), and once committed to history it stays a collapsed summary forever, keeping history compact. Ctrl+O opens the full-screen viewer: recent expandable tool output and thinking content, grouped by turn and rendered in full (Markdown, colorized diffs, italic thinking). Use ↑↓ or `k`/`j` to scroll by line, PgUp/PgDn to page, ←/→ to switch turns, Home/`g` to jump to the top, End/`G` to jump to the bottom, and Esc/`q` or Ctrl+O again to close. The viewer has its own scrolling and does not affect terminal scrollback.
 
-When you resume a session (`step-code -r` / `/resume`), the conversation history is re-rendered to the terminal and looks the same as it did live. Long sessions replay only the most recent turns by default, with a note at the top saying the earlier ones are collapsed. See [Session management](./sessions.md#replaying-history-on-resume) for details.
+When you resume a session (`x-code -r` / `/resume`), the conversation history is re-rendered to the terminal and looks the same as it did live. Long sessions replay only the most recent turns by default, with a note at the top saying the earlier ones are collapsed. See [Session management](./sessions.md#replaying-history-on-resume) for details.
 
 ## Slash commands
 
@@ -54,7 +54,7 @@ The table below lists the main commands (`/skill reload` is listed separately: i
 | `/review [--since <time>] [--commit <hash>] [dir]` | Code review without modifying files. With no argument, reviews `git diff HEAD`; `--since`/`--commit` specify a range; a trailing directory limits the scope. Built-in rules + project rules in `.step-code/review/rules/*.md` stack together. See [Commands](./commands.md#review-command) |
 | `/usage [--all] [-d\|-w\|-m] [n]` | Show per-model token usage and cache hit rate for this session; `--all` aggregates every session in this working directory (including crash leftovers that have an event log but no snapshot); `-d` / `-w` / `-m` aggregate all sessions by day / week / month (one row per period, with turns, total, share and a bar). An optional number sets the lookback (e.g. `-m 6` for six months); defaults are 14 days / 8 weeks / 2 months. Periods follow the local calendar with weeks starting Monday; token counts switch to B at a billion. Time stats use an incremental cache: the first run builds the index (tens of seconds, with a notice), afterwards it is instant. Read-only, runs instantly while busy. Beyond the per-model table, whenever the window contains subagent round-trips a subagent section is appended: rows grouped by subagent session persistent id, with turns, billed tokens, total tokens and models used (the id is truncated to 8 characters, enough to locate the snapshot under subagents/); each subagent session's billed total is also persisted in its snapshot (`tokensUsed` field), so it stays queryable after an interactive run ends |
 | `/cache [global]` | Infer how long each model keeps its prompt cache: per gap band (<1m / 5m / 10m / 30m / 1h / 2h) it reports the share of turns where the cache still covered more than half the context, the half-life, and a miss attribution breakdown. Complements `/usage` — that one answers "how much did I spend", this answers "why did that turn retransmit everything". Liveness uses coverage (cache read / context total), not "some tokens hit": when the prefix is truncated to a short head the request still counts as a hit, yet most of the context is retransmitted, which costs the same as no cache. Attribution separates real expiry from model switch, compaction, envelope change and continued misses; only expiry counts as TTL. Samples with gaps above 2 hours or below 5 seconds are excluded. Requires sessions produced after the upgrade; the `global` argument points you to `step cache global` on the CLI for cross-bucket stats |
-| `/id` | Show the current session id plus a paste-ready resume command. The command includes `-C <workdir>`: sessions are bucketed per working directory (`~/.step-code/sessions/<first 16 chars of sha1(cwd)>/<id>.json`), so `step -r <id>` from another directory will not find it and silently starts an empty session. Displays the custom name when set, and the source id when forked or derived from another session |
+| `/id` | Show the current session id plus a paste-ready resume command. The command includes `-C <workdir>`: sessions are bucketed per working directory (`~/.step-code/sessions/<first 16 chars of sha1(cwd)>/<id>.json`), so `x-code -r <id>` from another directory will not find it and silently starts an empty session. Displays the custom name when set, and the source id when forked or derived from another session |
 | `/resume [id]` (alias `/sessions`) | With no argument, opens the interactive session picker (main sessions only); with an id, resumes directly |
 | `/lang [zh\|en]` | With no argument, shows the current language; with an argument, switches the interface between Chinese and English and writes `language` back to `config.toml` |
 | `/memory [on\|off]` | Memory observation pool: with no argument, lists current observations (global + project layers, with index usage and files needing repair); `on`/`off` toggles and persists to `[memory] enabled` in `config.toml`. Off by default; observations do not take effect directly — they are promoted to your rules only after your review |
@@ -185,7 +185,7 @@ Plan mode is session-level state, persisted on toggle and read back when the ses
 
 ## The session picker
 
-`/resume` with no argument (or `step-code -r` on the command line without an id) opens the interactive session picker: ↑↓ to move (**wrapping around**, unlike the ↑↓ of the provider channel panel, which stops at the ends; paging lets you get through every session), type directly for fuzzy search, Enter to resume, Esc to cancel, Delete/Ctrl+D to delete the highlighted session (`[y/N]` second confirmation; the current session cannot be deleted), and r to rename the highlighted session (renaming does not affect the ordering; the command line `step-code sessions rename <id> <name>` is equivalent). `/resume <id>` switches directly by text. `/sessions` is an alias of `/resume` and behaves identically; to list sessions read-only, use the command line `step-code sessions list`. When the current directory has no session history, it only prints a note and does not open the picker. The permission tier and the model are persisted with the session and read back on resume. See [Session management](./sessions.md#interactive-session-picker-shared-by--r-on-the-command-line-and-resume-in-the-interface) for details.
+`/resume` with no argument (or `x-code -r` on the command line without an id) opens the interactive session picker: ↑↓ to move (**wrapping around**, unlike the ↑↓ of the provider channel panel, which stops at the ends; paging lets you get through every session), type directly for fuzzy search, Enter to resume, Esc to cancel, Delete/Ctrl+D to delete the highlighted session (`[y/N]` second confirmation; the current session cannot be deleted), and r to rename the highlighted session (renaming does not affect the ordering; the command line `x-code sessions rename <id> <name>` is equivalent). `/resume <id>` switches directly by text. `/sessions` is an alias of `/resume` and behaves identically; to list sessions read-only, use the command line `x-code sessions list`. When the current directory has no session history, it only prints a note and does not open the picker. The permission tier and the model are persisted with the session and read back on resume. See [Session management](./sessions.md#interactive-session-picker-shared-by--r-on-the-command-line-and-resume-in-the-interface) for details.
 
 ## Switching models
 
@@ -196,7 +196,7 @@ Plan mode is session-level state, persisted on toggle and read back when the ses
 - While the model is working (busy/streaming), switching is refused with a note.
 - When the current session already has history, a warning appears at the top of the picker: "Switching models invalidates the existing prompt cache; start a new session with `/new` to avoid extra token cost".
 
-`/model <alias>` switches directly by text, skipping the picker. Either way, confirming rebuilds the provider from the alias's merged config, the context window follows along, and the status bar shows the new model's display name. Confirming also updates the top-level `model` in config.toml to the chosen alias, so the next new session uses it (the two cases of a `step-code --model` command-line override and resuming an old session with `/resume` are not written back).
+`/model <alias>` switches directly by text, skipping the picker. Either way, confirming rebuilds the provider from the alias's merged config, the context window follows along, and the status bar shows the new model's display name. Confirming also updates the top-level `model` in config.toml to the chosen alias, so the next new session uses it (the two cases of a `x-code --model` command-line override and resuming an old session with `/resume` are not written back).
 
 **Shift+Enter for session-only switch**: in the picker, pressing Shift+Enter confirms the model switch but does not write back to config.toml — useful for "try another model for this turn, keep the old one as default". Enter means "switch and set as default"; Shift+Enter means "switch for this session only".
 
@@ -226,7 +226,7 @@ When a preset comes with a default model, that is switched to as well, otherwise
 
 ### Deleting a channel
 
-What D in the panel deletes is a custom channel in config.toml: after confirmation, the whole `[providers.<id>]` section and every `[models.<alias>]` section under it are removed together (and if the top-level `model` pointer points at a deleted alias, it is cleared too), with an automatic timestamped backup before the write, an automatic `step-code doctor config` validation after it, and a rollback on failure. When you delete the channel currently in effect, this session's provider instance keeps working in memory and lapses on restart or on a switch; after the deletion, `/reload` makes the config take effect throughout.
+What D in the panel deletes is a custom channel in config.toml: after confirmation, the whole `[providers.<id>]` section and every `[models.<alias>]` section under it are removed together (and if the top-level `model` pointer points at a deleted alias, it is cleared too), with an automatic timestamped backup before the write, an automatic `x-code doctor config` validation after it, and a rollback on failure. When you delete the channel currently in effect, this session's provider instance keeps working in memory and lapses on restart or on a switch; after the deletion, `/reload` makes the config take effect throughout.
 
 ### Adding a channel (/provider add)
 
@@ -260,18 +260,18 @@ After an enable/disable change, follow the prompt to run `/new` or restart for i
 
 ```bash
 step                          # interactive (enters the pi-tui interface, manual permissions by default)
-step-code -p "find every TODO under src"          # non-interactive: run a single instruction and exit
-step-code --yolo -p "rename a.txt to b.txt"    # --yolo allows everything / --auto allows writes (non-interactive writes need one of them)
-step-code --continue -p "continue the previous task"       # session continuation (-c)
-step-code --session <id>                     # resume a specific session
-step-code --resume                           # open the interactive session picker (-r [id])
-step-code --provider anthropic -p "..."      # switch the provider preset
-step-code --model step-3.7-flash -p "..."   # specify the model
-step -C /path/to/project -p "..."       # specify the working directory
-step-code --output-format stream-json -p "..."   # one JSON line per event
-step-code sessions list                      # headless subcommand: session management
-step-code doctor config [path]               # validate config.toml (exit code 0/1)
-step-code export-debug-zip [sessionId]       # export a debug bundle
+x-code -p "find every TODO under src"          # non-interactive: run a single instruction and exit
+x-code --yolo -p "rename a.txt to b.txt"    # --yolo allows everything / --auto allows writes (non-interactive writes need one of them)
+x-code --continue -p "continue the previous task"       # session continuation (-c)
+x-code --session <id>                     # resume a specific session
+x-code --resume                           # open the interactive session picker (-r [id])
+x-code --provider anthropic -p "..."      # switch the provider preset
+x-code --model step-3.7-flash -p "..."   # specify the model
+x-code -C /path/to/project -p "..."       # specify the working directory
+x-code --output-format stream-json -p "..."   # one JSON line per event
+x-code sessions list                      # headless subcommand: session management
+x-code doctor config [path]               # validate config.toml (exit code 0/1)
+x-code export-debug-zip [sessionId]       # export a debug bundle
 ```
 
 | Argument | Notes |
@@ -289,7 +289,7 @@ step-code export-debug-zip [sessionId]       # export a debug bundle
 | `--reflect` | Run /reflect non-interactively (together with `-c` / `--session`) |
 | `-V, --version` / `-h, --help` | Version number / help |
 
-Headless subcommands (they do not enter the TUI): `step-code sessions list`, `step-code sessions show <id>`, `step-code sessions delete <id>`, `step-code sessions rename <id> <name>`, `step-code doctor config [path]`, `step-code export-debug-zip [sessionId]`. Both `doctor config` and `export-debug-zip` run before the config is read, so you can validate and export a debug bundle even when the config is broken.
+Headless subcommands (they do not enter the TUI): `x-code sessions list`, `x-code sessions show <id>`, `x-code sessions delete <id>`, `x-code sessions rename <id> <name>`, `x-code doctor config [path]`, `x-code export-debug-zip [sessionId]`. Both `doctor config` and `export-debug-zip` run before the config is read, so you can validate and export a debug bundle even when the config is broken.
 
 ## Custom commands and review rules
 
@@ -298,11 +298,11 @@ Slash commands are not limited to built-ins. You can define your own commands by
 ## Non-interactive mode
 
 ```bash
-step-code -p "instruction"                 # runs and exits; results go to stdout, tools and errors to stderr
-step-code --yolo -p "rename a.txt to b.txt"
-step-code -p --output-format stream-json "..."   # one JSON line per event, for programs to consume
+x-code -p "instruction"                 # runs and exits; results go to stdout, tools and errors to stderr
+x-code --yolo -p "rename a.txt to b.txt"
+x-code -p --output-format stream-json "..."   # one JSON line per event, for programs to consume
 ```
 
-Non-interactive mode can be used in a pipeline: `step-code -p "summarize this file" < README.md` puts the assistant output on stdout, ready to feed into a downstream command.
+Non-interactive mode can be used in a pipeline: `x-code -p "summarize this file" < README.md` puts the assistant output on stdout, ready to feed into a downstream command.
 
 To consume a run programmatically (envelope contract, all event types, versioning rules), see [stream-json event stream](./stream-json.md).

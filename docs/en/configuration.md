@@ -164,7 +164,7 @@ capabilities = ["thinking", "image_in"] # optional, see capabilities tags below
 
 #### The default model follows your choice
 
-Switching with `/model` (confirming in the selector or `/model <alias>` directly) also rewrites the top-level `model` to the selected **alias**, so the next time you start `step` for a new session, your last choice is used automatically without editing the config file by hand.
+Switching with `/model` (confirming in the selector or `/model <alias>` directly) also rewrites the top-level `model` to the selected **alias**, so the next time you start `x-code` for a new session, your last choice is used automatically without editing the config file by hand.
 
 Write behavior:
 
@@ -177,7 +177,7 @@ The following two cases do **not** modify the config file:
 
 | Scenario | Reason |
 |------|------|
-| The `step-code --model <x>` command-line override | A flag expresses "use it temporarily for this run", and letting a one-off override produce persistent consequences would violate flag semantics |
+| The `x-code --model <x>` command-line override | A flag expresses "use it temporarily for this run", and letting a one-off override produce persistent consequences would violate flag semantics |
 | `/resume` restored an older session that used a different model | Resuming returns you to that session's context rather than expressing a preference for future new sessions; glancing at an old session should not silently change the global default |
 
 When several step processes switch models at the same time, the last writer wins. That race only affects "which model the next startup uses" and does not corrupt the config contents.
@@ -210,7 +210,7 @@ The semantics of `capabilities`: listing a value declares support, and dimension
 
 #### Media degradation
 
-When a request is rejected for exceeding an image limit (413 payload too large, or a 400 for too many/too-large images), step-code replaces the older images in history with placeholder text, keeps only the most recent N, and retries automatically. This prevents one oversized image from "poisoning" the whole session — where every subsequent message, even plain text, fails with the same error.
+When a request is rejected for exceeding an image limit (413 payload too large, or a 400 for too many/too-large images), x-code replaces the older images in history with placeholder text, keeps only the most recent N, and retries automatically. This prevents one oversized image from "poisoning" the whole session — where every subsequent message, even plain text, fails with the same error.
 
 **Degradation levels** (retried along the chain, each level at most once per request):
 
@@ -243,7 +243,7 @@ The `/provider` command is the interactive management entry point for providers:
 - **`/provider add`**: launches the add wizard, with two paths:
   - **Manual entry**: step through the provider id, protocol type, base_url, API key (or an environment variable reference), the first model alias (model id / display name / window), and a capabilities multi-select.
   - **Catalog import**: pulls the vendor list from the models.dev model catalog (the address defaults to `https://models.dev/api.json` and `--url` can override it with a mirror or a local file). After you pick a vendor, the endpoint, all model aliases, windows, and capabilities are prefilled from the catalog metadata, and only the API key is left to supply. Models in deprecated or alpha status are excluded from the import list.
-- Writes **append** `[providers]` / `[models]` sections at the **end** of config.toml: the file is not re-serialized, and existing content and comments are preserved as-is. A timestamped backup is taken before the write, `step-code doctor config` runs automatically afterwards, and a failure rolls the change back. After a successful addition, the configuration is refreshed automatically and the model selector is opened directly (preselected to the new provider tab) to set the default model; Esc merely means "do not set a default" and does not undo the provider and model already written to disk.
+- Writes **append** `[providers]` / `[models]` sections at the **end** of config.toml: the file is not re-serialized, and existing content and comments are preserved as-is. A timestamped backup is taken before the write, `x-code doctor config` runs automatically afterwards, and a failure rolls the change back. After a successful addition, the configuration is refreshed automatically and the model selector is opened directly (preselected to the new provider tab) to set the default model; Esc merely means "do not set a default" and does not undo the provider and model already written to disk.
 - Catalog fetching follows the global proxy convention: the `HTTPS_PROXY` environment variable > the top-level `proxy` key > direct connection. When the catalog is unreachable, the wizard suggests checking the network, the proxy settings, or a `--url` mirror.
 
 **Deleting a provider** (D in the panel, with an inline [y/N] confirmation): removal happens at the text level, deleting the whole `[providers.<id>]` section from config.toml along with every `[models.<alias>]` section whose `provider = "<id>"`. If the top-level `model` pointer refers to a deleted alias, it is cleared as well (the next startup falls back to default resolution). The same safety chain as addition applies: timestamped backup before the write → a single write to disk → doctor validation → rollback on failure. Built-in presets cannot be deleted (they are not in config.toml). When you delete the currently active provider, the in-memory provider instance stays usable for this session and expires after a restart or a switch; run `/reload` after deleting to apply the configuration fully.
@@ -616,13 +616,13 @@ What lives under `~/.step-code/`:
 | `projects/<working-directory-hash>/tool-output/` and `spill/` | Bash output, edit diffs, and oversized tool results; kept outside the working directory by default and overrideable with `STEP_CODE_TOOL_OUTPUT_DIR` |
 | `debug-<session id>-<timestamp>.zip` | The debug bundle exported by `/export-debug-zip` (redacted session, configuration, logs, and environment metadata) |
 
-## Validation: `step-code doctor config`
+## Validation: `x-code doctor config`
 
 The diagnostic exit for a broken configuration. It runs headless, never enters the TUI, and changes no files:
 
 ```bash
-step-code doctor config              # validate ~/.step-code/config.toml
-step-code doctor config ./my.toml    # validate a given path
+x-code doctor config              # validate ~/.step-code/config.toml
+x-code doctor config ./my.toml    # validate a given path
 ```
 
 `path` defaults to `~/.step-code/config.toml`. It runs **before** `loadConfig`, so the validator itself still works when the configuration is broken badly enough to prevent the process from starting. There are only two exit codes: **0** means parsing and validation passed (warnings still exit 0), and **1** means failure.
@@ -644,20 +644,20 @@ Three warning classes (still exit code 0, listed one per line after the `ok:` li
 | A `[providers.<id>]` `type` is missing or invalid | That provider is ignored entirely |
 | A `[[hooks]]` entry has a missing or invalid `event` | That hook is ignored |
 
-**Only doctor can find a misspelled top-level key**: `loadConfig` silently ignores any top-level key it does not recognize, so typing `permission_mode` as `permision_mode` neither errors nor takes effect, and the configuration looks written yet does nothing. One run of `step-code doctor config` exposes this class of problem.
+**Only doctor can find a misspelled top-level key**: `loadConfig` silently ignores any top-level key it does not recognize, so typing `permission_mode` as `permision_mode` neither errors nor takes effect, and the configuration looks written yet does nothing. One run of `x-code doctor config` exposes this class of problem.
 
 ## Startup self-check
 
-`step` automatically validates `~/.step-code/config.toml` on startup — **you do not need to run `step-code doctor config` yourself**. A clean configuration produces zero output; problems are split by severity:
+`x-code` automatically validates `~/.step-code/config.toml` on startup — **you do not need to run `x-code doctor config` yourself**. A clean configuration produces zero output; problems are split by severity:
 
 | Level | Covers | Behavior |
 |------|------|------|
-| **Fatal** | TOML syntax error, top level is not a table | Reports the error and exits with code 1, with a repair hint (`step-code doctor config` to validate, or `STEP_CODE_IGNORE_BAD_CONFIG=1` to ignore the bad file and start with defaults) |
+| **Fatal** | TOML syntax error, top level is not a table | Reports the error and exits with code 1, with a repair hint (`x-code doctor config` to validate, or `STEP_CODE_IGNORE_BAD_CONFIG=1` to ignore the bad file and start with defaults) |
 | **Warning** | Unknown top-level key, invalid `[providers.<id>]` `type`, alias referencing an unavailable channel, invalid `[[hooks]]` entry | Warns without blocking startup |
 
-**Why the escape hatch is mandatory**: the configuration file lives in the home directory, and users routinely use step-code itself to modify it (the built-in `update-config` skill does exactly that). If a syntax error always caused an exit, you would deadlock: cannot start → cannot use step-code to fix step-code's configuration. With `STEP_CODE_IGNORE_BAD_CONFIG=1` the entire file is ignored, but the interface keeps telling you so (silently running on defaults is exactly what this feature eliminates).
+**Why the escape hatch is mandatory**: the configuration file lives in the home directory, and users routinely use x-code itself to modify it (the built-in `update-config` skill does exactly that). If a syntax error always caused an exit, you would deadlock: cannot start → cannot use x-code to fix x-code's configuration. With `STEP_CODE_IGNORE_BAD_CONFIG=1` the entire file is ignored, but the interface keeps telling you so (silently running on defaults is exactly what this feature eliminates).
 
-**Alias reference checks** cover three failure modes (shared by `step-code doctor config` and the startup self-check):
+**Alias reference checks** cover three failure modes (shared by `x-code doctor config` and the startup self-check):
 
 | Mode | Example | Consequence |
 |------|------|------|
