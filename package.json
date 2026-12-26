@@ -1,9 +1,11 @@
 {
-  "name": "step-code-community",
+  "name": "x-code",
   "version": "0.1.5",
-  "description": "Step Code — 阶跃星辰 Step 系列模型驱动的终端编码 agent CLI。",
+  "description": "A terminal agent for coding and writing with persistent sessions, subagents and ACP support.",
   "type": "module",
   "bin": {
+    "x-code": "dist/main.js",
+    "xcode": "dist/main.js",
     "step": "dist/main.js",
     "step-community": "dist/main.js"
   },
@@ -12,15 +14,16 @@
     "licenses",
     "scripts/prepare.mjs",
     "README.md",
-    "README_CN.md"
+    "README_CN.md",
+    "docs/assets"
   ],
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/li-xiu-qi/Step-Code-Community.git"
+    "url": "git+https://github.com/li-xiu-qi/x-code.git"
   },
-  "homepage": "https://github.com/li-xiu-qi/Step-Code-Community/tree/step-code-community#readme",
+  "homepage": "https://github.com/li-xiu-qi/x-code#readme",
   "bugs": {
-    "url": "https://github.com/li-xiu-qi/Step-Code-Community/issues"
+    "url": "https://github.com/li-xiu-qi/x-code/issues"
   },
   "publishConfig": {
     "access": "public"
@@ -45,7 +48,11 @@
     "coding-agent",
     "cli",
     "stepfun",
-    "step-code",
+    "ai-agent",
+    "writing-assistant",
+    "agent-client-protocol",
+    "mcp",
+    "typescript",
     "pi-tui"
   ],
   "author": "li-xiu-qi <lixiuqixiaoke@qq.com>",

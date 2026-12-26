@@ -514,7 +514,7 @@ const buildSystemPrefix = (mode: WorkMode): string =>
   buildSystemPrompt(cwd, {
     mode,
     pureMode: opts.print !== undefined,
-    includeSkillRouting: opts.print === undefined,
+    includeSkillRouting: opts.print === undefined && opts.skills !== false,
     now: systemPromptNow,
   });
 /** 组合当前 system prompt；headless 纯模式不注入 skill 清单与 plugin skillInstructions。 */
@@ -1236,6 +1236,10 @@ async function runReflectPrint(): Promise<void> {
 // 非交互模式保持旧行为：开跑前等全部 MCP server 连接就绪（本轮即可用其工具），失败逐条打 stderr。
 // 交互 TUI 不等待：render 立即进行，连接在后台完成，结果可用 /mcp 查看。
 if (opts.reflect === true || opts.print !== undefined) {
+  // 下游管道/包装进程可能提前关闭读端：非交互分支尽早安装断管保护，覆盖流式输出、resume 提示与
+  // finishHeadless 收尾；只装在这里，不碰交互 TUI 分支的 onStdoutError / emergencyExit 语义。
+  const { installStdioPipeGuard } = await import('./pipeGuard.js');
+  installStdioPipeGuard();
   await mcpReady;
   for (const s of mcpManager.statuses()) {
     if (s.status === 'failed' && s.error !== undefined) {

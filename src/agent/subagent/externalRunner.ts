@@ -5,13 +5,15 @@
  * - Codex：spawn codex app-server + JSON-RPC 2.0 协议对话（codex driver）
  */
 
+import { runAgy } from './agyWire.js';
+import { runClaude } from './claudeRunner.js';
 import { spawn, type ChildProcess } from 'node:child_process';
 import type { SubagentResult } from './types.js';
 import { CodexAppServerWire } from './codexWire.js';
 import { terminateProcTree } from '../background/manager.js';
 
 /** 外部 agent 驱动方式。 */
-type ExternalDriver = 'claude-stream-json' | 'codex';
+type ExternalDriver = 'claude-stream-json' | 'codex' | 'agy-acp';
 
 /** 外部 agent 配置。 */
 export interface ExternalAgentConfig {
@@ -27,13 +29,15 @@ export interface ExternalAgentConfig {
   env?: Record<string, string>;
   /** 进程清理超时（ms），超时后 SIGKILL。 */
   disposeGraceMs?: number;
+  timeoutMs?: number;
 }
 
 /** 内置外部 agent 配置。 */
 export const EXTERNAL_AGENTS: Record<string, ExternalAgentConfig> = {
+  antigravity: { command: 'agy', args: ['acp'], promptVia: 'stdin', driver: 'agy-acp' },
   'claude-code': {
     command: 'claude',
-    args: ['-p', '--output-format', 'stream-json', '--verbose'],
+    args: ['-p', '--output-format', 'stream-json', '--verbose', '--tools', '', '--strict-mcp-config', '--no-session-persistence'],
     promptVia: 'stdin',
     driver: 'claude-stream-json',
     disposeGraceMs: 5000,
@@ -47,90 +51,37 @@ export const EXTERNAL_AGENTS: Record<string, ExternalAgentConfig> = {
   },
 };
 
-// ─── Claude Code stream-json 驱动 ──────────────────────────────────────────
-
-/**
- * 从 Claude Code stream-json 输出中提取最终结果。
- * 每行一个 JSON 对象，最后一条 type="result"。
- */
-function extractClaudeResult(stdout: string): { text: string; isError: boolean; error?: string } {
-  const lines = stdout.split('\n').filter((l) => l.trim().length > 0);
-  let lastResult: { text: string; isError: boolean; error?: string } = { text: '', isError: false };
-
-  for (const line of lines) {
-    try {
-      const obj = JSON.parse(line);
-      if (obj.type === 'result') {
-        lastResult = {
-          text: obj.result ?? '',
-          isError: obj.is_error === true,
-          error: obj.error ?? undefined,
-        };
-      }
-    } catch { /* 跳过非 JSON 行 */ }
+// Only the child CLI's own login/config may determine its account.
+// Never forward parent model credentials, host IPC tokens or runtime preloads.
+function proxyEndpoint(value: string): boolean {
+  try {
+    const url = new URL(value);
+    return ['http:', 'https:'].includes(url.protocol) && !url.username && !url.password
+      && url.pathname === '/' && !url.search && !url.hash;
+  } catch {
+    return false;
   }
-  return lastResult;
 }
 
-/** 驱动 Claude Code：spawn + stream-json 解析。 */
-function runClaudeCode(
-  config: ExternalAgentConfig,
-  task: string,
-  cwd: string,
-  signal?: AbortSignal,
-): Promise<SubagentResult> {
-  const disposeGrace = config.disposeGraceMs ?? 3000;
-  const env = { ...process.env, ...config.env };
-
-  return new Promise<SubagentResult>((resolve) => {
-    let settled = false;
-    const settle = (result: SubagentResult): void => {
-      if (settled) return;
-      settled = true;
-      resolve(result);
-    };
-
-    const args = config.promptVia === 'arg' ? [...config.args, task] : config.args;
-    let child: ChildProcess;
-    try {
-      child = spawn(config.command, args, { cwd, env, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true, detached: process.platform !== 'win32' });
-    } catch (e: any) {
-      settle({ summary: `无法启动外部 agent（${config.command}）：${e.message}`, isError: true, cause: e });
-      return;
+export function externalEnv(overrides: NodeJS.ProcessEnv = {}, driver?: ExternalDriver): Record<string, string> {
+  const result: Record<string, string> = {};
+  const allowed = /^(PATH|PATHEXT|SYSTEMROOT|WINDIR|COMSPEC|TEMP|TMP|TMPDIR|HOME|USERPROFILE|APPDATA|LOCALAPPDATA|PROGRAMFILES|PROGRAMFILES\(X86\)|HOMEDRIVE|HOMEPATH|LANG|LC_ALL|USER|USERNAME|SHELL|TERM|XDG_CONFIG_HOME|XDG_DATA_HOME|XDG_CACHE_HOME)$/i;
+  for (const source of [process.env, overrides]) {
+    for (const [key, value] of Object.entries(source)) {
+      if (!value) continue;
+      const name = process.platform === 'win32' ? key.toUpperCase() : key;
+      // Preserve agy's existing host network settings without passing credential-bearing URLs.
+      if (driver === 'agy-acp' && /^(http|https|no)_proxy$/i.test(key)) {
+        if (/^no_proxy$/i.test(key) ? !/[@/?#]/.test(value.replace(/\/\d+/g, '')) : proxyEndpoint(value)) {
+          result[name] = value;
+        } else {
+          throw new Error('AGY 网络配置含凭证或格式不受支持，已停止派单。');
+        }
+      } else if (allowed.test(key)) result[name] = value;
     }
-
-    let stdout = '';
-    let stderr = '';
-
-    child.stdout?.on('data', (chunk: Buffer) => { stdout += chunk.toString(); });
-    child.stderr?.on('data', (chunk: Buffer) => { stderr += chunk.toString(); });
-
-    child.on('error', (e) => {
-      settle({ summary: `外部 agent 进程错误：${e.message}`, isError: true, cause: e });
-    });
-
-    child.on('close', (code) => {
-      if (settled) return;
-      const result = extractClaudeResult(stdout);
-      if (result.isError) { settle({ summary: `Claude Code 返回错误：${result.error ?? result.text}`, isError: true }); return; }
-      if (result.text) { settle({ summary: result.text, isError: false }); return; }
-      if (code !== 0 && stdout.trim() === '') { settle({ summary: `Claude Code 退出码 ${code}：${stderr.slice(-500)}`, isError: true }); return; }
-      settle({ summary: stdout.slice(0, 4000) || stderr.slice(-500), isError: false });
-    });
-
-    if (config.promptVia === 'stdin') {
-      child.stdin?.write(task);
-      child.stdin?.end();
-    }
-
-    signal?.addEventListener('abort', () => {
-      // 树杀而非 child.kill：Windows 上命令一旦经壳包装，单 kill 只杀壳，孙进程变孤儿
-      // 继续占着 stdio。terminateProcTree 内部已 best-effort（各步自带 catch，不会抛），
-      // Windows 走 taskkill /T /F，POSIX 走进程组。
-      terminateProcTree(child, 'SIGTERM');
-      setTimeout(() => terminateProcTree(child, 'SIGKILL'), disposeGrace);
-    });
-  });
+  }
+  if (process.platform === 'win32') result.NoDefaultCurrentDirectoryInExePath = '1';
+  return result;
 }
 
 // ─── Codex JSON-RPC 驱动 ────────────────────────────────────────────────────
@@ -227,7 +178,7 @@ async function runCodex(
       const argv = process.platform === 'win32'
         ? ['cmd.exe', '/d', '/s', '/c', 'codex', 'app-server', '--stdio']
         : ['codex', 'app-server', '--stdio'];
-      child = spawn(argv[0]!, argv.slice(1), { cwd, env: { ...process.env, ...config.env }, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true, detached: process.platform !== 'win32' });
+      child = spawn(argv[0]!, argv.slice(1), { cwd, env: config.env, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true, detached: process.platform !== 'win32' });
     } catch (e: any) {
       settle({ summary: `无法启动 Codex app-server：${e.message}`, isError: true, cause: e });
       return;
@@ -239,8 +190,9 @@ async function runCodex(
     }
 
     let stderr = '';
-    child.stderr?.on('data', (chunk: Buffer) => { stderr += chunk.toString(); });
+    child.stderr?.on('data', (chunk: Buffer) => { stderr = (stderr + chunk.toString()).slice(-1000); });
 
+    child.stdin.on('error', () => wire.close());
     const wire = new CodexAppServerWire(child.stdout, child.stdin);
     // 进程级退出也要收束当前 turn：有些退出路径不一定先给 stdout 'end'。
     child.on('error', () => wire.close());
@@ -299,11 +251,17 @@ export async function runExternalAgent(
   cwd: string,
   signal?: AbortSignal,
 ): Promise<SubagentResult> {
-  switch (config.driver) {
-    case 'codex':
-      return runCodex(config, task, cwd, signal);
-    case 'claude-stream-json':
-    default:
-      return runClaudeCode(config, task, cwd, signal);
+  if (!task.trim()) return { summary: '外部任务不能为空。', isError: true };
+  if (signal?.aborted) return { summary: '任务已取消。', isError: true };
+  const timeout = AbortSignal.timeout(config.timeoutMs && config.timeoutMs > 0 ? config.timeoutMs : 300_000);
+  const stop = signal ? AbortSignal.any([signal, timeout]) : timeout;
+  const driver = { codex: runCodex, 'claude-stream-json': runClaude, 'agy-acp': runAgy }[config.driver];
+  try {
+    const result = await driver({ ...config, env: externalEnv(config.env, config.driver) }, task, cwd, stop);
+    if (stop.aborted) return { isError: true, summary: timeout.aborted ? '外部任务超时。' : '外部任务已取消。' };
+    if (!result.summary.trim()) return { isError: true, summary: '外部执行者没有返回结果。' };
+    return result;
+  } catch (e) {
+    return { isError: true, summary: '外部任务失败：' + (e instanceof Error ? e.message : String(e)) };
   }
 }

@@ -26,6 +26,7 @@ const BUILTIN_PARALLEL: Record<string, 'read' | 'all'> = {
   general: 'all', // 工具全集（除 spawn_agent）
   'claude-code': 'all', // 外部 CLI，副作用不可判定
   codex: 'all',
+  antigravity: 'all',
 };
 
 /**

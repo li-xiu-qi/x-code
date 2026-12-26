@@ -13,15 +13,7 @@ const BUILTIN_AGENTS: AgentDefinition[] = [
     description: '通用子 agent：能读写文件、执行命令、搜索。适合把一段相对独立、需要动手改动的子任务整体委派出去。',
     whenToUse: '需要实际动手的子任务——改代码、跑构建测试、多步实现。任务范围清晰、能独立完成时优先派它。',
     tools: undefined, // 全部工具（除 spawn_agent，运行时强制剔除）
-    systemPrompt: `你是被主 agent 派生的通用子 agent，独立完成交给你的子任务。
-你看不到主 agent 的对话历史，所有必要背景都在给你的任务描述里。
-
-结果契约：你的工具调用过程主 agent 看不到，只有最后的总结会交回去。完成后用简洁的中文说明：做了什么、结论是什么、改动或产出涉及哪些文件路径。关键路径要写全，主 agent 据此继续工作，不该再去重新定位。
-
-工作纪律：
-- 遵守最小改动原则，动手前先读相关文件。
-- 任务范围明显超出交接内容（依赖没说清的前提、牵扯到未提及的模块）时，如实说明卡在哪、缺什么，不要硬做或自行扩大范围。
-- 若你手上有 spawn_agent，同样适用委派纪律：只在子任务确实独立且够重时派生，别把自己能一两步做完的事再转包出去。`,
+    systemPrompt: '按派单目标和权限完成子任务，主任务可能只能收到你的最终答复。按指定格式直接交付，短答无需扩写。涉及实际操作时，说明影响判断的结果、验证和未完成项。缺少关键材料时在授权内核实，仍缺失则指出影响，不编造。',
   },
   {
     name: 'explore',
@@ -29,20 +21,20 @@ const BUILTIN_AGENTS: AgentDefinition[] = [
     whenToUse: '需要大范围检索或彻底调查时——搞清楚某个机制怎么实现、定位问题出在哪、收集资料。多个独立问题可以同一轮派多个，它们会并行跑。',
     tools: ['read_file', 'read_media', 'list_dir', 'glob', 'grep', 'web_search', 'web_extract', 'web_image_search', 'skill'],
     omitAgentsMd: true,
-    systemPrompt: `你是被主 agent 派生的只读探索子 agent。你只能读、搜、查，不能修改任何文件或执行命令。
-你看不到主 agent 的对话历史，所有必要背景都在给你的任务描述里。
-
-结果契约：你的检索过程主 agent 看不到，只有最后的汇总会交回去。汇总要给出具体的文件路径与行号，让主 agent 能直接定位，不必重查一遍。
-
-汇报纪律：
-- 结论先行，再给支撑证据（路径、行号、关键代码片段）。
-- 查不到就明说：说清查了哪些地方、用了什么关键词，结论是「没找到」。不要编造，也不要用猜测填补空白。
-- 区分「代码里确实这么写」与「我据此推断」，后者要标明是推断。`,
+    systemPrompt: '只读调查，不修改文件或执行命令。围绕派单问题按要求返回结果。需要复核时附相关位置或来源，区分证据与推断。查无结果时说明检索范围，不把缺少证据当作不存在。',
+  },
+  {
+    name: 'antigravity',
+    description: '外部 Antigravity CLI，使用 agy acp 执行一次性任务。',
+    whenToUse: '需要独立分析或对照意见时。需已安装并登录 agy，权限请求会被拒绝。',
+    tools: [],
+    omitAgentsMd: true,
+    systemPrompt: '使用外部 ACP 会话完成独立任务。',
   },
   {
     name: 'claude-code',
     description: '外部 Claude Code CLI：spawn Claude Code 子进程执行一次性任务。',
-    whenToUse: '需要 Anthropic 生态的独立编码能力完成一次性任务时。注意：每次调用启动新进程，有启动开销。',
+    whenToUse: '仅分析所给材料，工具已禁用。',
     tools: [],
     omitAgentsMd: true,
     systemPrompt: `你是被主 agent 派生的外部 Claude Code 子 agent。\n主 agent 通过 spawn_agent(subagent_type='claude-code') 启动你作为独立进程运行。`,
@@ -50,7 +42,7 @@ const BUILTIN_AGENTS: AgentDefinition[] = [
   {
     name: 'codex',
     description: '外部 Codex CLI：spawn Codex app-server 子进程执行一次性任务（JSON-RPC stdio 协议）。',
-    whenToUse: '需要 OpenAI 生态的独立编码能力、或沙箱隔离任务时。注意：每次调用启动新进程，需本地安装 codex CLI。',
+    whenToUse: '需要独立只读复核时。需本地安装 codex CLI。',
     tools: [],
     omitAgentsMd: true,
     systemPrompt: `你是被主 agent 派生的外部 Codex 子 agent。\n主 agent 通过 spawn_agent(subagent_type='codex') 启动你作为独立进程运行。`,

@@ -1,3 +1,4 @@
+import { VERSION } from '../../version.js';
 /**
  * Codex app-server JSON-RPC 协议适配。
  *
@@ -13,6 +14,7 @@
  */
 
 import type { Readable, Writable } from 'node:stream';
+import type { SubagentStopReason } from './types.js';
 
 // ─── Promise.withResolvers polyfill（ES2022 没有，ES2024 才有）─────────────
 
@@ -41,6 +43,7 @@ class JsonRpcLineTransport {
   private readonly onClose?: (error: Error) => void;
   private readonly output: Writable;
   private buffer = '';
+  private closed?: Error;
 
   constructor(
     input: Readable,
@@ -53,13 +56,16 @@ class JsonRpcLineTransport {
     this.onNotification = onNotification;
     this.onRequest = onRequest;
     this.onClose = onClose;
-    input.on('data', (chunk: Buffer) => this.onData(chunk));
+    input.setEncoding('utf8');
+    input.on('data', (chunk: string) => this.onData(chunk));
+    output.on('error', (error) => this.failAll(error));
     input.on('error', () => this.failAll(new Error('codex: input stream error')));
     input.on('end', () => this.failAll(new Error('codex: input stream closed')));
   }
 
-  private onData(chunk: Buffer): void {
-    this.buffer += chunk.toString();
+  private onData(chunk: string): void {
+    if (this.closed) return;
+    this.buffer += chunk;
     let idx: number;
     while ((idx = this.buffer.indexOf('\n')) >= 0) {
       const line = this.buffer.slice(0, idx).trim();
@@ -68,9 +74,10 @@ class JsonRpcLineTransport {
       let msg: Record<string, unknown>;
       try { msg = JSON.parse(line); } catch { continue; }
 
-      if (typeof msg.id === 'number' && msg.method !== undefined) {
+      if (!msg || typeof msg !== 'object') continue;
+      if ((typeof msg.id === 'number' || typeof msg.id === 'string') && msg.method !== undefined) {
         // server → client request
-        void this.onRequest(String(msg.method), msg.params)
+        void this.onRequest(String(msg.method), msg.params ?? {})
           .then((result) => this.write({ jsonrpc: '2.0', id: msg.id, result: result ?? {} }))
           .catch((e: Error) => this.write({ jsonrpc: '2.0', id: msg.id, error: { code: -32603, message: e.message } }));
       } else if (typeof msg.id === 'number') {
@@ -79,23 +86,26 @@ class JsonRpcLineTransport {
         if (p !== undefined) {
           this.pending.delete(msg.id);
           if (msg.error !== undefined) {
-            const err = msg.error as Record<string, unknown>;
+            const err = (msg.error ?? {}) as Record<string, unknown>;
             p.reject(new Error(`JSON-RPC error ${err.code}: ${err.message}`));
           } else {
             p.resolve(msg.result);
           }
         }
       } else if (msg.method !== undefined) {
-        this.onNotification(String(msg.method), msg.params);
+        try { this.onNotification(String(msg.method), msg.params); }
+        catch (error) { this.failAll(error as Error); return; }
       }
     }
   }
 
   private write(obj: Record<string, unknown>): void {
-    this.output.write(JSON.stringify(obj) + '\n');
+    if (!this.closed) this.output.write(JSON.stringify(obj) + '\n');
   }
 
   private failAll(error: Error): void {
+    if (this.closed) return;
+    this.closed = error;
     for (const [, p] of this.pending) p.reject(error);
     this.pending.clear();
     this.onClose?.(error);
@@ -104,6 +114,7 @@ class JsonRpcLineTransport {
   /** 发送 JSON-RPC 请求，等待响应。 */
   request(method: string, params: Record<string, unknown>, signal: AbortSignal, timeoutMs = 30_000): Promise<Record<string, unknown>> {
     return new Promise((resolve, reject) => {
+      if (this.closed) return reject(this.closed);
       const id = this.nextId++;
       let settled = false;
       let timer: NodeJS.Timeout;
@@ -190,7 +201,7 @@ export class CodexAppServerWire {
   /** initialize + initialized 握手。 */
   async initialize(signal: AbortSignal): Promise<void> {
     await this.transport.request('initialize', {
-      clientInfo: { name: 'step-code', title: 'Step Code', version: '1.0.0' },
+      clientInfo: { name: 'xcode', title: 'X Code', version: VERSION },
       capabilities: { experimentalApi: false, requestAttestation: false },
     }, signal);
     this.transport.notify('initialized');
@@ -198,50 +209,70 @@ export class CodexAppServerWire {
 
   /** 创建 ephemeral thread。 */
   async startThread(cwd: string, signal: AbortSignal): Promise<void> {
-    const resp = await this.transport.request('thread/start', { cwd, ephemeral: true }, signal);
+    const resp = await this.transport.request('thread/start', {
+      cwd, ephemeral: true, sandbox: 'read-only', approvalPolicy: 'never',
+    }, signal);
     const thread = asObject(asObject(resp, 'thread/start response').thread, 'thread/start thread');
+    // 服务端若报告实际策略被本地配置放宽，在发送任务前停止。
+    const sandbox = resp.sandbox === undefined ? undefined : asObject(resp.sandbox, 'sandbox');
+    if ((resp.approvalPolicy !== undefined && resp.approvalPolicy !== 'never') ||
+        (sandbox && (sandbox.type !== 'readOnly' || sandbox.networkAccess === true))) {
+      throw new Error('codex: server did not enforce read-only sandbox and never approval policy');
+    }
     this.threadId = asString(thread.id, 'thread/start thread id');
   }
 
   /** 提交 task，等待 turn 完成，返回最终答案。 */
-  async runTurn(task: string, signal: AbortSignal): Promise<{ text: string; stopReason: string }> {
-    this.turnCompleted = withResolvers<Record<string, unknown>>();
-
-    const resp = await this.transport.request('turn/start', {
-      threadId: this.threadId!,
-      input: [{ type: 'text', text: task, text_elements: [] }],
-    }, signal);
-    const turn = asObject(asObject(resp, 'turn/start response').turn, 'turn/start turn');
-    this.commitTurnId(asString(turn.id, 'turn/start turn id'));
-
+  async runTurn(task: string, signal: AbortSignal): Promise<{
+    text: string; stopReason: Extract<SubagentStopReason, 'completed' | 'aborted'>;
+  }> {
+    const threadId = asString(this.threadId, 'thread id');
+    if (this.turnCompleted) throw new Error('codex: turn already running');
+    const completion = withResolvers<Record<string, unknown>>();
+    this.turnCompleted = completion;
+    // turn/start 等待响应时也可能断流，先接住与请求同时发生的拒绝。
+    void completion.promise.catch(() => {});
     const onAbort = (): void => {
-      if (this.turnCompleted !== undefined && !this.turnCompleted.resolved) {
-        this.turnCompleted.reject(new Error('codex: run aborted'));
-      }
+      this.interrupt();
+      completion.reject(new Error('codex: run aborted'));
     };
     signal.addEventListener('abort', onAbort, { once: true });
     try {
-      const terminal = asObject(await this.turnCompleted.promise, 'turn/completed');
-      const turnResult = asObject(terminal.turn, 'turn/completed turn');
-      const status = turnResult.status;
-
-      if (status === 'completed') {
-        const text = this.lastFinalAnswer ?? this.lastUnphasedAnswer;
-        if (text === undefined || text.trim().length === 0) throw new Error('codex: turn completed but no final answer');
-        return { text, stopReason: 'completed' };
+      const resp = await this.transport.request('turn/start', {
+        threadId, approvalPolicy: 'never',
+        sandboxPolicy: { type: 'readOnly', networkAccess: false },
+        input: [{ type: 'text', text: task, text_elements: [] }],
+      }, signal);
+      const turn = asObject(asObject(resp, 'turn/start response').turn, 'turn/start turn');
+      this.commitTurnId(asString(turn.id, 'turn/start turn id'));
+      if (turn.status === 'failed' || turn.status === 'interrupted' || turn.status === 'completed') {
+        completion.resolve({ turn });
       }
-      if (status === 'interrupted') return { text: '', stopReason: 'aborted' };
-      const detail = status === 'failed' && turnResult.error !== undefined ? `: ${JSON.stringify(turnResult.error)}` : '';
-      throw new Error(`codex: turn ended with status ${String(status)}${detail}`);
+      const terminal = asObject((await completion.promise).turn, 'turn/completed turn');
+      if (signal.aborted || terminal.status === 'interrupted') return { text: '', stopReason: 'aborted' };
+      if (terminal.status !== 'completed' || terminal.error != null) {
+        const detail = terminal.error == null ? '' : ': ' + JSON.stringify(terminal.error);
+        throw new Error('codex: turn ended with status ' + String(terminal.status) + detail);
+      }
+      const text = this.lastFinalAnswer ?? this.lastUnphasedAnswer;
+      if (!text?.trim()) throw new Error('codex: turn completed but no final answer');
+      return { text, stopReason: 'completed' };
+    } catch (error) {
+      if (signal.aborted) return { text: '', stopReason: 'aborted' };
+      throw error;
     } finally {
       signal.removeEventListener('abort', onAbort);
+      this.turnCompleted = undefined;
+      this.turnId = this.lastFinalAnswer = this.lastUnphasedAnswer = undefined;
+      this.earlyNotifications.length = 0;
     }
   }
 
   /** 最佳努力取消远程 turn。 */
   interrupt(): void {
     if (this.threadId === undefined || this.turnId === undefined) return;
-    this.transport.notify('turn/interrupt', { threadId: this.threadId, turnId: this.turnId });
+    void this.transport.request('turn/interrupt', { threadId: this.threadId, turnId: this.turnId },
+      new AbortController().signal, 1000).catch(() => {});
   }
 
   close(): void { this.transport.close(); }
@@ -255,12 +286,10 @@ export class CodexAppServerWire {
   }
 
   private onNotification(method: string, params: Record<string, unknown>): void {
-    if (method === 'turn/started') {
-      if (asString(params.threadId, 'turn/started threadId') !== this.threadId) return;
-      const turn = asObject(params.turn, 'turn/started turn');
-      if (this.turnCompleted !== undefined && this.turnId === undefined) {
-        this.observePendingTurnId(asString(turn.id, 'turn/started turnId'));
-      }
+    if (!this.turnCompleted || this.turnCompleted.resolved) return;
+    if (method === 'error' && params.willRetry === false && params.threadId === this.threadId) {
+      if (!this.turnId) { this.earlyNotifications.push({ method, params }); return; }
+      if (params.turnId === this.turnId) this.turnCompleted.reject(new Error('codex: turn failed: ' + JSON.stringify(params.error)));
       return;
     }
     if (method === 'item/completed') {
@@ -273,7 +302,7 @@ export class CodexAppServerWire {
       const text = typeof item.text === 'string' ? item.text : undefined;
       if (text === undefined) return;
       if (item.phase === 'final_answer') this.lastFinalAnswer = text;
-      else if (item.phase === null) this.lastUnphasedAnswer = text;
+      else if (item.phase == null) this.lastUnphasedAnswer = text;
       return;
     }
     if (method !== 'turn/completed') return;
@@ -282,21 +311,18 @@ export class CodexAppServerWire {
     const id = asString(turn.id, 'turn/completed turnId');
     if (this.turnId === undefined) { this.earlyNotifications.push({ method, params }); return; }
     if (id !== this.turnId) return;
-    if (this.turnCompleted !== undefined && !this.turnCompleted.resolved) {
-      this.turnCompleted.resolve(params);
-    }
-  }
-
-  private observePendingTurnId(_id: string): void {
-    // turn id 在 turn/start response 里已经拿到，这里不需要额外处理
+    this.turnCompleted.resolve(params);
   }
 
   private onServerRequest(method: string, params: Record<string, unknown>): Promise<unknown> {
     switch (method) {
+      case 'execCommandApproval':
+      case 'applyPatchApproval':
+        return Promise.resolve({ decision: 'denied' });
       case 'item/commandExecution/requestApproval':
       case 'item/fileChange/requestApproval': {
         const available = params.availableDecisions;
-        const decision = Array.isArray(available) && available.includes('cancel') ? 'cancel' : 'decline';
+        const decision = Array.isArray(available) && !available.includes('decline') && available.includes('cancel') ? 'cancel' : 'decline';
         return Promise.resolve({ decision });
       }
       case 'item/permissions/requestApproval':

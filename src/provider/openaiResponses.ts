@@ -6,7 +6,7 @@ import {
   parseSseStream,
   parseToolArguments,
 } from './openaiCommon.js';
-import { mapStepResponsesStatus, stepEffortParam } from './step/stepCommon.js';
+import { mapStepResponsesStatus, stepEffortParam, stepSourceHeaders } from './step/stepCommon.js';
 import type { ChatProvider, ThinkingParam } from './types.js';
 
 /** {@link OpenAiResponsesProvider} 构造参数。 */
@@ -257,7 +257,7 @@ export class OpenAiResponsesProvider implements ChatProvider {
     const url = `${this.baseUrl}/responses`;
     const headers: Record<string, string> = {
       'content-type': 'application/json',
-      'x-atg-source': 'step-code',
+      ...stepSourceHeaders(this.baseUrl),
     };
     // 匿名渠道（免鉴权端点）不发 Authorization 头：空值或占位 token 会被上游判无效而 401，
     // 不带头才是匿名语义（同 openaiChat）。
@@ -270,16 +270,14 @@ export class OpenAiResponsesProvider implements ChatProvider {
     async function* iterate(): AsyncGenerator<Anthropic.MessageStreamEvent> {
       // 本地 AbortController 汇流用户 Esc 与流空闲看门狗两个中止源（同 openaiChat）。
       const controller = new AbortController();
-      const parentSignal = params.signal;
-      if (parentSignal !== undefined) {
-        if (parentSignal.aborted) controller.abort(parentSignal.reason);
-        else parentSignal.addEventListener('abort', () => controller.abort(parentSignal.reason), { once: true });
-      }
+      // A tool loop shares the parent signal across requests. Avoid retaining one
+      // abort listener per finished request until the entire turn is cancelled.
+      const signal = params.signal ? AbortSignal.any([params.signal, controller.signal]) : controller.signal;
       const res = await fetchImpl(url, {
         method: 'POST',
         headers,
         body: JSON.stringify(body),
-        signal: controller.signal,
+        signal,
       });
       if (!res.ok) {
         const errText = await res.text().catch(() => '');

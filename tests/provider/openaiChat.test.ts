@@ -717,6 +717,22 @@ describe('OpenAiChatProvider 流式响应翻译', () => {
     const OUTER = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
     const INNER = `${OUTER}.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb`;
 
+    it('非 Step 请求不根据 ID 前缀吞掉开头，也不发送 Step 专用头', async () => {
+      const provider = new OpenAiChatProvider({
+        anonymous: true, baseUrl: 'https://api.stepfun.com.example.org/v1', model: 'fixture', maxTokens: 256,
+        fetchImpl: async (_, init) => {
+          expect(new Headers(init?.headers).has('x-atg-source')).toBe(false);
+          return sseResponse([
+            JSON.stringify({ id: OUTER, choices: [{ delta: { content: 'L' }, finish_reason: null }] }),
+            JSON.stringify({ id: INNER, choices: [{ delta: { content: '73' }, finish_reason: 'stop' }] }),
+          ]);
+        },
+      });
+      const { events, final } = await drive(provider, { messages: [{ role: 'user', content: '编号？' }] });
+      expect(events[0]).toMatchObject({ delta: { type: 'text_delta', text: 'L' } });
+      expect(final.content).toEqual([{ type: 'text', text: 'L73', citations: null }]);
+    });
+
     it('外层段内容归 thinking、不进正文、不产出 text_delta', async () => {
       const provider = makeProvider(
         sseResponse([

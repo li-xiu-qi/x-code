@@ -64,7 +64,7 @@ describe('headless system 组装不注入 skill 路由材料', () => {
 describe('工作模式（code / writing）系统提示词', () => {
   it('mode: writing 包含写作身份与写作准则，不包含编码模式定位', () => {
     const prompt = buildSystemPrompt('/tmp/x', { mode: 'writing' });
-    expect(prompt).toContain('你是 Step Code，一个运行在终端中的写作智能体');
+    expect(prompt).toContain('你是 X Code 的写作智能体');
     expect(prompt).toContain('当前工作模式：写作模式');
     expect(prompt).toContain('# 写作准则');
     expect(prompt).not.toContain('编码智能体');

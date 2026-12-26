@@ -44,7 +44,7 @@ const schema = z.object({
     .max(HARD_MAX_AGENTS)
     .optional()
     .describe(`agent 总数上限（护栏），默认 100，硬顶 ${HARD_MAX_AGENTS}；超限向脚本抛错。`),
-  description: z.string().optional().describe('编排任务简述（3-5 词），用于后台任务列表展示；save_as 时写入脚本首行注释。'),
+  description: z.string().optional().describe('编排任务简述，用于后台任务列表展示；save_as 时写入脚本首行注释。'),
   run_in_background: z
     .boolean()
     .optional()

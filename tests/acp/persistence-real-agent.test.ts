@@ -1,5 +1,5 @@
 import { PassThrough } from 'node:stream';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { expect, it } from 'vitest';
@@ -20,11 +20,14 @@ it('stores the actual agent final message once and can resume it after restart',
   });
   const systems: string[] = [];
   const scripted: Array<{ type: string; [key: string]: unknown }> = [];
+  const histories: string[] = [];
   const toolLists: string[][] = [];
-  const provider = { stream({ system, tools }: { system: string; tools: Array<{ name: string }> }) {
+  const provider = { stream({ system, tools, messages: history }: { messages: unknown[]; system: string; tools: Array<{ name: string }> }) {
     systems.push(system);
+    histories.push(JSON.stringify(history));
     toolLists.push(tools.map(({ name }) => name));
-    const block = scripted.shift() ?? { type: 'text', text: 'answer' };
+    const child = JSON.stringify(history?.[0]).includes('return fixture result');
+    const block = child ? { type: 'text', text: 'child-4242' } : scripted.shift() ?? { type: 'text', text: 'answer' };
     return {
     async *[Symbol.asyncIterator]() {
       if (block.type === 'text') {
@@ -35,9 +38,10 @@ it('stores the actual agent final message once and can resume it after restart',
     },
     async finalMessage() { return { role: 'assistant', content: [block], stop_reason: block.type === 'tool_use' ? 'tool_use' : 'end_turn', usage: { input_tokens: 1, output_tokens: 1 } }; },
   }; } };
-  const cwd = process.cwd(), store = new SessionStore(dir);
+  const cwd = dir, store = new SessionStore(dir);
+  writeFileSync(join(cwd, 'AGENTS.md'), 'fixture project mentions ask_user');
   const goalStore = new GoalStore(store.goalsDir());
-  void startAcpServer({ cwd, store, goalStore, provider: provider as any, config: { model: 'fixture', maxContextSize: 100000, compaction: { triggerRatio: 0.8, reservedTokens: 1000, blockRatio: 0.9, maxCompactionPerTurn: 1 } } as any }, { input, output });
+  void startAcpServer({ cwd, store, goalStore, provider: provider as any, config: { model: 'fixture', subagent: { maxDepth: 2, maxSteps: 5, maxConcurrent: 2, timeoutS: 10 }, maxContextSize: 100000, compaction: { triggerRatio: 0.8, reservedTokens: 1000, blockRatio: 0.9, maxCompactionPerTurn: 1 } } as any }, { input, output });
   const send = (id: number, method: string, params: object) => input.write(JSON.stringify({ jsonrpc: '2.0', id, method, params }) + '\n');
   const wait = async (id: number) => {
     // The first prompt loads the actual agent and tool modules on demand.
@@ -72,10 +76,15 @@ it('stores the actual agent final message once and can resume it after restart',
     send(3, 'session/resume', { cwd, sessionId: id, systemPrompt: extension('restored rule') });
     expect((await wait(3)).result.sessionId).toBeUndefined();
     send(4, 'session/prompt', {
-      sessionId: id, prompt: [{ type: 'text', text: 'resume question' }],
+      sessionId: id, prompt: [{ type: 'text', text: '明天9点提醒我开会，这句话怎么翻译？' }],
       _meta: { stepCodeHostWork: true },
     });
     expect((await wait(4)).result.stopReason).toBe('end_turn');
+    expect(histories[1]).toContain('question');
+    expect(histories[1]).toContain('这句话怎么翻译');
+    expect(toolLists[0]).not.toContain('task_list');
+    expect(toolLists[1]).toContain('task_list');
+    expect(toolLists[1]).not.toContain('exit_plan_mode');
     expect(systems[1]).toContain('restored rule');
     expect(systems[1]).toContain('此会话已启用原生定时');
     expect(toolLists[1]).toEqual(expect.arrayContaining(['cron_list', 'cron_create', 'cron_delete']));
@@ -147,5 +156,54 @@ it('stores the actual agent final message once and can resume it after restart',
     const toolResult = scheduledHistory.flatMap(({ message }) => Array.isArray(message.content) ? message.content : [])
       .find((block) => block.type === 'tool_result' && block.tool_use_id === 'timer');
     expect(toolResult).toMatchObject({ is_error: true });
+
+    // No stepCodeHostWork extension. The caller must receive the child's answer.
+    scripted.push(
+      { type: 'tool_use', id: 'delegate', name: 'spawn_agent', input: {
+        description: 'probe', subagent_type: 'explore', prompt: 'return fixture result', run_in_background: false,
+      } },
+      { type: 'text', text: 'done' },
+    );
+    send(14, 'session/prompt', { sessionId: id, prompt: [{ type: 'text', text: 'delegate' }] });
+    expect((await wait(14)).result.stopReason).toBe('end_turn');
+    const after = new SessionStore(dir).resume(cwd, id)!.session.messages;
+    const call = after.flatMap(({ message }) => Array.isArray(message.content) ? message.content : [])
+      .find((block) => block.type === 'tool_result' && block.tool_use_id === 'delegate');
+    expect(JSON.stringify(call)).toContain('child-4242');
+    send(15, 'session/set_config_option', { sessionId: id, configId: 'work_mode', value: 'writing' });
+    expect((await wait(15)).result).toBeDefined();
+    scripted.push({ type: 'text', text: 'draft' });
+    send(16, 'session/prompt', { sessionId: id, prompt: [{ type: 'text', text: 'draft' }] });
+    expect((await wait(16)).result.stopReason).toBe('end_turn');
+    expect(systems[0]).toContain('# 协作与验收');
+    expect(systems.at(-1)).toContain('# 协作与验收');
+    expect(systems.at(-1)).toContain('保留改变判断的案例');
+    expect(systems[0]).not.toContain('fixture project');
+    expect(systems.at(-1)).toContain('fixture project mentions ask_user');
+    expect(systems.at(-1)?.split('# 项目约定')[0]).not.toContain('ask_user');
+    expect(toolLists.at(-1)).not.toContain('ask_user');
+    expect(systems.at(-1)).not.toContain('# 编码准则');
+    const todos = [{ title: 'verify', status: 'pending' }, { title: 'publish', status: 'pending', deps: [1] }];
+    const writeList = async (seq: number, sessionId: string, items: unknown[]) => {
+      scripted.push({ type: 'tool_use', id: 'list-' + seq, name: 'todo_list', input: { todos: items } });
+      send(seq, 'session/prompt', { sessionId, prompt: [{ type: 'text', text: 'update' }] });
+      expect((await wait(seq)).result.stopReason).toBe('end_turn');
+    };
+    await writeList(17, id, todos);
+    const readList = (sessionId: string) => new SessionStore(dir).resume(cwd, sessionId)!.session.todos;
+    expect(readList(id)).toEqual(todos);
+    send(18, '_step-code/session/fork', { cwd, sessionId: id });
+    const branch = (await wait(18)).result.sessionId;
+    expect(readList(branch)).toEqual(todos);
+    await writeList(19, branch, []);
+    expect(readList(branch)).toEqual([]);
+    const before = systems.length;
+    const offset = messages.length;
+    send(20, 'session/prompt', { sessionId: id, prompt: [{ type: 'text', text: 'X Code tasks' }] });
+    expect((await wait(20)).result.stopReason).toBe('end_turn');
+    expect(JSON.stringify(messages.slice(offset))).toContain('publish');
+    expect(systems.length).toBe(before);
+    expect(readList(id)).toEqual(todos);
+
   } finally { input.destroy(); output.destroy(); rmSync(dir, { recursive: true, force: true }); }
 }, 90_000);

@@ -64,6 +64,13 @@ function imageMsg(data: string): StoredMessage {
 }
 
 describe('estimateTextTokens', () => {
+  it('preserves code point counting across mixed and malformed UTF-16', () => {
+    for (const text of ['a\0\x7f', 'x\x80💡中文', '\ud800a\udfff', '🌿abc📚'.repeat(511), 'x'.repeat(8193)]) {
+      const points = Array.from(text);
+      const ascii = points.filter(ch => ch.codePointAt(0)! < 128).length;
+      expect(estimateTextTokens(text)).toBe(Math.ceil(ascii / 4) + points.length - ascii);
+    }
+  });
   it('空串为 0', () => {
     expect(estimateTextTokens('')).toBe(0);
   });
@@ -769,6 +776,8 @@ describe('fullCompact 用户原话保真', () => {
     const params = streamParams()[0]!;
     const prompt = (params['messages'] as Array<{ content: string }>)[0]!.content;
     expect(prompt).toContain('仍然待定');
+    expect(prompt).toContain('影响判断的原例');
+    expect(prompt).toContain('仅在有未完成工作时');
     expect(prompt).toContain('未验证');
     expect(prompt).toContain('你仍然不知道什么');
     expect(params['system']).toContain('第一人称');

@@ -238,6 +238,8 @@ export interface ThinkingConfig {
  * 缺省项在 {@link resolveModelEntry} 合并时继承渠道与顶层配置。
  */
 export interface ModelEntry {
+  acpDeepShortcut?: boolean;
+  acpEfforts?: ThinkingLevelName[];
   /** 渠道 id（[providers.<id>] 自定义渠道）；缺省继承顶层 provider。显式写内置预设名视为无效别名。 */
   provider?: string;
   /** 真实模型 id；缺省 = 别名本身。 */
@@ -350,6 +352,8 @@ export interface TuiConfig {
  * base_url 不带 /v1（SDK 自动拼），仅支持 base64 图片。
  */
 export interface StepCodeConfig {
+  acpEfforts?: ThinkingLevelName[];
+  acpPresetDepth?: ThinkingLevelName;
   /** 服务商标识（如 'stepfun' | 'anthropic'）。决定预设默认与 provider 工厂分发。 */
   provider: string;
   /**
@@ -1238,6 +1242,14 @@ export function resolveModels(raw: unknown): Record<string, ModelEntry> | undefi
     if (videoBudgetBytes !== undefined) entry.videoBudgetBytes = Math.max(1024 * 1024, Math.floor(videoBudgetBytes));
     const displayName = asString(t['display_name']);
     if (displayName !== undefined) entry.displayName = displayName;
+    if (t['acp_deep_shortcut'] === true) entry.acpDeepShortcut = true;
+    const efforts = t['acp_efforts'];
+    if (efforts !== undefined) {
+      if (!Array.isArray(efforts) || !efforts.every(isThinkingLevelName)) {
+        throw new Error('acp_efforts must be a list of low, medium or high');
+      }
+      entry.acpEfforts = [...new Set(efforts)];
+    }
     // capabilities 白名单校验：未知值直接报错，不静默失效。
     // 拼写错误（如 image-in）以前会被原样透传、消费方查不到就当没声明，
     // 表现为「配了但不生效」且无任何提示——这类静默失效极难排查。
@@ -1437,6 +1449,7 @@ export function resolveModelEntry(config: StepCodeConfig, name: string): StepCod
     // capabilities 只在命中别名时带入（别名未声明则 undefined，覆盖掉 spread 来的旧值）；
     // 裸模型 / 未命中别名（返回 null 的路径）不带
     capabilities: entry.capabilities,
+    acpEfforts: entry.acpEfforts,
     // 图片输入上限同 capabilities 语义：只在命中别名且声明时带入，裸模型/未声明为 undefined
     imageMaxEdgePx: entry.imageMaxEdgePx,
     imageBudgetBytes: entry.imageBudgetBytes,

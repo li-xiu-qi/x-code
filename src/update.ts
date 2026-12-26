@@ -1,7 +1,7 @@
 /**
  * 自更新模块：SEA 单文件形态 + 源码/link 形态双支持。
  *
- * 分发源：GitHub Releases（li-xiu-qi/Step-Code-Community）。
+ * 分发源：GitHub Releases（li-xiu-qi/x-code）。
  * .github/workflows/release.yml 打 tag 时上传三平台 SEA 可执行文件 + 同名 .sha256，
  * 资产名固定：step-code-win32-x64.exe / step-code-darwin-arm64 / step-code-linux-x64。
  * 另有 step-code.tgz（npm 固定名 tarball）与 step-code-community-<ver>.tgz，本模块不消费。
@@ -30,7 +30,7 @@ import { homedir, tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { VERSION } from './version.js';
 
-export const DEFAULT_UPDATE_REPO = 'li-xiu-qi/Step-Code-Community';
+export const DEFAULT_UPDATE_REPO = 'li-xiu-qi/x-code';
 /** 沿用既有 state 文件名约定，与生态内其他 CLI 的更新记忆文件可互认。 */
 export const UPDATE_STATE_FILE = 'tui-update-state.json';
 

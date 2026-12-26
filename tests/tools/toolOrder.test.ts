@@ -36,6 +36,19 @@ describe('toAnthropicTools 顺序稳定性（prompt cache 前缀保护）', () =
     expect(a.length).toBeGreaterThan(0);
   });
 
+  it('修改工具参数副本不影响下一次请求，同名动态工具更新后立即生效', () => {
+    const first = toAnthropicTools();
+    const original = JSON.stringify(first);
+    first[0]!.input_schema.properties = { altered: { type: 'number' } };
+    expect(JSON.stringify(toAnthropicTools())).toBe(original);
+    registerDynamicTool(fakeTool('dynamic_schema'));
+    const before = toAnthropicTools(['dynamic_schema']);
+    registerDynamicTool({ ...fakeTool('dynamic_schema'), schema: z.object({ added: z.string() }) });
+    const after = toAnthropicTools(['dynamic_schema']);
+    expect(before[0]?.input_schema.properties).not.toHaveProperty('added');
+    expect(after[0]?.input_schema.properties).toHaveProperty('added');
+  });
+
   it('动态工具只追加在尾部，静态前缀原样不变', () => {
     const before = toAnthropicTools().map((t) => t.name);
     registerDynamicTool(fakeTool('zzz_dynamic_tool'));

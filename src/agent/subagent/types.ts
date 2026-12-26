@@ -52,7 +52,7 @@ export interface SpawnSubagentRequest {
   signal?: AbortSignal;
   /** 该子 agent 的标识（并行时区分各子 agent 的进度事件）。 */
   id?: string;
-  /** 短描述（模型按 schema 写的 3-5 词标签），进度卡片优先显示它；缺省退回 prompt 截断。 */
+  /** 任务短描述，进度卡片优先显示它；缺省退回 prompt 截断。 */
   description?: string;
   /**
    * 恢复指定 id 的子会话：从快照回灌历史后把 prompt 追加为新 user 消息续跑（不新建会话、不占派生配额）。

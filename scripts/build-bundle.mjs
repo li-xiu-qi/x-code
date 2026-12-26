@@ -5,6 +5,7 @@
  * 全量打包（Ink 时代为它的可选 devtools 依赖打的空桩已随 Ink 一并移除）。
  */
 import { build } from 'esbuild';
+import { copyFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { collectBuildInfo } from './gen-build-info.mjs';
@@ -68,4 +69,5 @@ await build({
   logLevel: 'info',
 });
 
+await copyFile(join(root, 'scripts/x-code.mjs'), join(root, 'dist-bundle/x-code.mjs'));
 console.log('bundle 完成: dist-bundle/step.mjs');

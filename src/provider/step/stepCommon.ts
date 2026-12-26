@@ -30,6 +30,20 @@
 
 import type Anthropic from '@anthropic-ai/sdk';
 
+/** A protocol-compatible endpoint need not be operated by Step. */
+export function isStepEndpoint(baseUrl: string): boolean {
+  try {
+    const { hostname, protocol } = new URL(baseUrl);
+    return protocol === 'https:' && /(^|\.)stepfun\.(com|ai)$/i.test(hostname);
+  } catch {
+    return false;
+  }
+}
+
+export function stepSourceHeaders(baseUrl: string): Record<string, string> {
+  return isStepEndpoint(baseUrl) ? { 'x-atg-source': 'step-code' } : {};
+}
+
 /**
  * Step 支持的思考强度档位。
  *

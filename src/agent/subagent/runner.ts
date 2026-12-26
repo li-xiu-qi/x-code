@@ -16,7 +16,8 @@ import { stored, type StoredMessage } from '../message.js';
 import { filterSkillRegistry, skillListing, type SkillRegistry } from '../../skill/registry.js';
 import { skillListingForConfig } from '../../skill/routing.js';
 import type { SessionData } from '../../session/store.js';
-import { resolveModelEntry, type StepCodeConfig } from '../../config/config.js';
+import { routeId } from '../../config/modelRoute.js';
+import { supportsThinkingEffort, resolveModelEntry, type StepCodeConfig } from '../../config/config.js';
 import { createProvider } from '../../provider/factory.js';
 import { buildAgentRegistry, mergePluginAgents, loadAgentFile, type PluginAgentSource } from './registry.js';
 import { closeDanglingToolUse } from '../wirelog.js';
@@ -25,7 +26,6 @@ import { memorySection, scanMemory } from '../memory.js';
 import type { SubagentStore } from './store.js';
 import type { AgentDefinition, RunSubagentFn, SpawnSubagentRequest, SubagentResult, SubagentStopReason } from './types.js';
 
-const SUMMARY_MIN_LEN = 200;
 const SPAWN_TOOL = 'spawn_agent';
 
 /**
@@ -135,6 +135,7 @@ export interface SubagentRunnerDeps {
    * 缺省（如单测直调）= 不做别名解析，`model` 按真实模型 id 走父 provider。
    */
   config?: StepCodeConfig;
+  thinking?: import('../../provider/types.js').ThinkingParam | null;
   /** 父 agent 的 hooks（子 agent 沿用，使其写操作走父的审批对话）。 */
   hooks: LoopHooks;
   /** 嵌套深度上限（来自 config.subagent.maxDepth，父=0）。 */
@@ -183,6 +184,8 @@ export interface SubagentRunnerDeps {
  * 别名未命中（或没注入 config）时退化为「父 provider + 原样字符串」，保持旧行为。
  */
 interface ResolvedBinding {
+  route?: string;
+  thinking?: import('../../provider/types.js').ThinkingParam | null;
   provider: ChatProvider;
   model?: string;
   capabilities?: readonly string[];
@@ -224,8 +227,7 @@ export function createSubagentRunner(deps: SubagentRunnerDeps): {
   /**
    * 解析角色的模型绑定。命中 `[models.<别名>]` 时按该别名的渠道单独构造 provider
    * （跨渠道派生的关键：base_url / api_key / 协议都随别名走，而不只是换模型 id 字符串）；
-   * 未命中别名则原样当真实模型 id 交给父 provider（旧行为，跨渠道不可用）。
-   * provider 构造失败（如该渠道缺 key）时退回父 provider，不让子 agent 直接死掉。
+   * 配置不可用时停止派单，防止任务内容被发往父渠道。
    */
   const resolveBinding = (alias: string | undefined): ResolvedBinding => {
     // 'inherit' = 跟随父会话模型（共享 prompt cache）
@@ -233,6 +235,8 @@ export function createSubagentRunner(deps: SubagentRunnerDeps): {
     const fallback: ResolvedBinding = {
       provider: deps.provider,
       model: normalizedAlias,
+      route: deps.config && routeId(deps.config),
+      thinking: deps.thinking,
       capabilities: deps.capabilities,
       imageMaxEdgePx: deps.imageMaxEdgePx,
       imageBudgetBytes: deps.imageBudgetBytes,
@@ -240,37 +244,27 @@ export function createSubagentRunner(deps: SubagentRunnerDeps): {
     };
     if (normalizedAlias === undefined || normalizedAlias === '' || deps.config === undefined) return fallback;
 
-    const cached = providerCache.get(normalizedAlias);
     const resolved = resolveModelEntry(deps.config, normalizedAlias);
-    if (resolved === null) return fallback; // 不是别名 → 按真实模型 id 处理
-    if (cached !== undefined) {
-      return {
-        provider: cached,
-        model: resolved.model,
-        capabilities: resolved.capabilities,
-        imageMaxEdgePx: resolved.imageMaxEdgePx,
-        imageBudgetBytes: resolved.imageBudgetBytes,
-        videoBudgetBytes: resolved.videoBudgetBytes,
-        maxContextSize: resolved.maxContextSize,
-        providerName: resolved.provider,
-      };
+    if (!resolved) {
+      if (normalizedAlias === deps.config.model) return fallback;
+      throw new Error('子任务模型未配置，未发送任务。请使用已配置的别名或 inherit。');
     }
-    try {
-      const provider = createProvider(resolved);
-      providerCache.set(normalizedAlias, provider);
-      return {
-        provider,
-        model: resolved.model,
-        capabilities: resolved.capabilities,
-        imageMaxEdgePx: resolved.imageMaxEdgePx,
-        imageBudgetBytes: resolved.imageBudgetBytes,
-        videoBudgetBytes: resolved.videoBudgetBytes,
-        maxContextSize: resolved.maxContextSize,
-        providerName: resolved.provider,
-      };
-    } catch {
-      return fallback;
-    }
+    const provider = providerCache.get(normalizedAlias) ?? createProvider(resolved);
+    providerCache.set(normalizedAlias, provider);
+    const level = resolved.thinking?.enabled ? resolved.thinking.defaultLevel : undefined;
+    return {
+      provider,
+      route: routeId(resolved),
+      model: resolved.model,
+      thinking: level && (!supportsThinkingEffort(resolved) ||
+        (resolved.acpEfforts && !resolved.acpEfforts.includes(level))) ? null : undefined,
+      capabilities: resolved.capabilities,
+      imageMaxEdgePx: resolved.imageMaxEdgePx,
+      imageBudgetBytes: resolved.imageBudgetBytes,
+      videoBudgetBytes: resolved.videoBudgetBytes,
+      maxContextSize: resolved.maxContextSize,
+      providerName: resolved.provider,
+    };
   };
 
   const runImpl: RunSubagentFn = async (req: SpawnSubagentRequest): Promise<SubagentResult> => {
@@ -293,15 +287,28 @@ export function createSubagentRunner(deps: SubagentRunnerDeps): {
     }
 
     // 外部 agent 分发（claude-code / codex）：spawn 外部 CLI 进程，不走内部 agent loop
-    const extConfig = EXTERNAL_AGENTS[req.subagentType];
+    const extConfig = Object.hasOwn(EXTERNAL_AGENTS, req.subagentType) ? EXTERNAL_AGENTS[req.subagentType] : undefined;
     if (extConfig !== undefined) {
       const cwd = req.cwd ?? deps.cwd;
       // 外部 CLI 分支没有内部会话，id 用调用方给的 req.id（与内部 sessionId 同义：
       // 都是「这次派生的唯一标识」，消费方靠它归属进度）。缺省退回类型名。
       const extId = req.id ?? req.subagentType;
       deps.onEvent?.(extId, { kind: 'start', id: extId, subagentType: req.subagentType, description: req.description ?? req.prompt.slice(0, 60) });
-      const result = await runExternalAgent(extConfig, req.prompt, cwd, req.signal);
-      deps.onEvent?.(extId, { kind: 'end', id: extId, isError: result.isError, summary: result.summary, toolUses: 0, durationMs: 0 });
+      const started = Date.now();
+      const dispatch = async (): Promise<SubagentResult> => {
+        if (req.resume || req.fork || req.agentFile || req.model) {
+          return { isError: true, summary: '外部 CLI 仅支持独立新任务，使用自身模型，不支持 resume/fork/agent_file/model。' };
+        }
+        if (!deps.hooks.authorizeToolCall) return { isError: true, summary: '缺少外部派单授权入口。' };
+        const decision = await deps.hooks.authorizeToolCall({
+          name: 'external_agent', id: extId, signal: req.signal,
+          input: { agent: req.subagentType, cwd, prompt: req.prompt },
+        });
+        if (decision.decision !== 'allow') return { isError: true, summary: decision.reason };
+        return runExternalAgent({ ...extConfig, timeoutMs: deps.subagentTimeoutMs }, req.prompt, cwd, req.signal);
+      };
+      const result = await dispatch().catch((e: unknown) => ({ isError: true, summary: String(e) }));
+      deps.onEvent?.(extId, { kind: 'end', id: extId, isError: result.isError, summary: result.summary, toolUses: 0, durationMs: Date.now() - started });
       return result;
     }
 
@@ -330,13 +337,14 @@ export function createSubagentRunner(deps: SubagentRunnerDeps): {
       agentDef = sourceDef;
       // 新建会话（新 UUID，不占源会话的 ID）
       subSession = deps.subagentStore.create(deps.cwd, {
-        model: agentDef.model ?? '',
+        model: sourceSnap.model,
         agentType: agentDef.name,
         depth: sourceSnap.depth ?? 0,
         parentId: forkId,
         // 用户显式另起一条线：这个动作本身就是「我知道我在开新分支」的声明，可直连。
         owner: 'user',
       });
+      subSession.acpRoute = sourceSnap.acpRoute;
       sessionId = subSession.id;
       // 复制源会话的历史消息（浅拷贝，不共享数组引用）
       messages = [...sourceSnap.messages];
@@ -512,10 +520,24 @@ export function createSubagentRunner(deps: SubagentRunnerDeps): {
     }
     const effectiveSignal = timeoutCtrl.signal;
     try {
-      // 角色的模型绑定：命中别名则连 provider 一起换（跨渠道），未命中退回父 provider。
-      // req.model 优先级高于 agentDef.model：主控派生时的模型覆盖参数（--model / spawn_agent model 字段）
-      // 仅当次生效，不写回模板文件。
-      const binding = resolveBinding(req.model ?? agentDef.model);
+      // Resume and fork follow the saved selection even if the role template changed.
+      const selection = req.model ?? (subSession.model || 'inherit');
+      let binding: ResolvedBinding;
+      try {
+        binding = resolveBinding(selection);
+        if (subSession.acpRoute && binding.route !== subSession.acpRoute) {
+          throw new Error('子会话渠道已变更，未发送历史消息。请恢复原配置或新建子任务。');
+        }
+      } catch (error) {
+        const summary = error instanceof Error && error.message.startsWith('子') ? error.message
+          : '无法使用子任务指定的模型，未发送任务。请检查模型别名和渠道配置。';
+        subSession.status = 'error';
+        persist();
+        progress({ kind: 'end', id: sid, isError: true, summary, toolUses, durationMs: Date.now() - startedAt, sessionId });
+        return { isError: true, stopReason: 'error', summary, sessionId };
+      }
+      subSession.acpRoute = binding.route;
+      if (req.model) subSession.model = req.model;
       // 子 agent 别名能力声明注入 provider：让 stepfun adapter 的 degrader 按别名 capabilities 决定剥不剥图片。
       // 仅对子代理专属 provider 注入（binding.provider !== deps.provider），避免污染父 agent 的 adapter。
       if (
@@ -627,7 +649,7 @@ export function createSubagentRunner(deps: SubagentRunnerDeps): {
       // 字段语义见 WireEvent['model.usage'] 注释）。只 tag model.usage：其他事件
       // （压缩、通知）没有归属语义，原样转发。值取 sessionId 而非 sid：resume/fork
       // 后 sid 会变，按会话合计必须用持久 id。
-      // model 补写：inherit 场景（别名未命中/未指定）binding.model 为 undefined，
+      // model 补写：inherit 场景（未指定模型）binding.model 为 undefined，
       // 子的 usage 事件不带 model 字段，父表会把这部分量归进 unknown 行——用配置默认
       // 模型回填是尽力归因（会话内 /model 覆盖时可能偏差，但绝大多数情况正确）。
       const parentOnWireEvent = deps.onWireEvent;
@@ -646,75 +668,52 @@ export function createSubagentRunner(deps: SubagentRunnerDeps): {
               }
             }
           : undefined;
-      const run = async (): Promise<void> => {
-        for await (const ev of runAgent({
-          provider: binding.provider,
-          providerName: binding.providerName ?? deps.config?.provider,
-          system,
-          ctx,
-          messages,
-          signal: effectiveSignal,
-          hooks: subHooks,
-          maxIterations: agentDef.maxSteps ?? deps.maxStepsDefault,
-          allowedTools: allowed,
-          model: binding.model,
-          // 压缩阈值随别名的上下文窗口走：跨渠道时子模型窗口与父模型可能差一个数量级，
-          // 沿用父窗口会让压缩时机失准（窗口小的过晚、窗口大的过早）
-          compaction:
-            binding.maxContextSize !== undefined
-              ? { ...deps.compaction, maxContextSize: binding.maxContextSize }
-              : deps.compaction,
-          compactionModel: deps.compactionModel,
-          compactionProvider: deps.compactionProvider,
-          userMessageBudget: deps.userMessageBudget,
-          ...(taggedWireEvent !== undefined ? { onWireEvent: taggedWireEvent } : {}),
-        })) {
-          if (ev.type === 'tool_start') {
-            toolUses += 1;
-            progress({ kind: 'tool', id: sid, name: ev.name });
-          }
-          else if (ev.type === 'tool_end') {
-            progress({ kind: 'tool_end', id: sid, name: ev.name, isError: ev.isError });
-            persist(); // 每个工具回合结束落一次盘：崩溃时盘上保留到最近回合
-          }
-          else if (ev.type === 'error') progress({ kind: 'error', id: sid, message: ev.message });
-          else if (ev.type === 'usage' && ev.billedDelta !== undefined) {
-            tokensUsed += ev.billedDelta;
-            progress({ kind: 'usage', id: sid, tokens: tokensUsed });
-          }
-          if (ev.type === 'error') {
-            hadError = true;
-            // 保留原始错误对象：父侧调度层据此识别 429 做重排队（status 只存在于 error 对象上）
-            if (ev.cause !== undefined) lastCause = ev.cause;
-          }
-          if (ev.type === 'aborted') aborted = true;
-          if (ev.type === 'turn_done' && ev.stopReason !== undefined) lastTurnStopReason = ev.stopReason;
+      for await (const ev of runAgent({
+        provider: binding.provider,
+        providerName: binding.providerName ?? deps.config?.provider,
+        system,
+        ctx,
+        messages,
+        signal: effectiveSignal,
+        hooks: subHooks,
+        maxIterations: agentDef.maxSteps ?? deps.maxStepsDefault,
+        allowedTools: allowed,
+        model: binding.model,
+        thinking: binding.thinking,
+        // 压缩阈值随别名的上下文窗口走：跨渠道时子模型窗口与父模型可能差一个数量级，
+        // 沿用父窗口会让压缩时机失准（窗口小的过晚、窗口大的过早）
+        compaction:
+          binding.maxContextSize !== undefined
+            ? { ...deps.compaction, maxContextSize: binding.maxContextSize }
+            : deps.compaction,
+        compactionModel: deps.compactionModel,
+        compactionProvider: deps.compactionProvider,
+        userMessageBudget: deps.userMessageBudget,
+        ...(taggedWireEvent !== undefined ? { onWireEvent: taggedWireEvent } : {}),
+      })) {
+        if (ev.type === 'tool_start') {
+          toolUses += 1;
+          progress({ kind: 'tool', id: sid, name: ev.name });
         }
-      };
-
-      // 模型覆盖代价提示：切换模型导致 prompt cache 失效
-      const modelNotice =
-        req.model !== undefined && req.model !== '' && req.model !== (agentDef.model ?? '')
-          ? `\n\n[模型覆盖：模板默认 ${agentDef.model ?? '（未指定）'}，实际使用 ${req.model}。⚠️ 切换模型导致 prompt cache 失效，本次请求成本增加。]`
-          : '';
-
-      await run();
-      let summary = lastAssistantText(messages);
-
-      // 摘要过短则追加一轮让子 agent 展开（最多 1 次）
-      if (!aborted && !hadError && summary.length < SUMMARY_MIN_LEN) {
-        messages.push(
-          stored(
-            {
-              role: 'user',
-              content: '请把上面的工作展开成更完整的中文说明：做了什么、结论、关键文件/路径。',
-            },
-            { kind: 'user' },
-          ),
-        );
-        await run();
-        summary = lastAssistantText(messages);
+        else if (ev.type === 'tool_end') {
+          progress({ kind: 'tool_end', id: sid, name: ev.name, isError: ev.isError });
+          persist(); // 每个工具回合结束落一次盘：崩溃时盘上保留到最近回合
+        }
+        else if (ev.type === 'error') progress({ kind: 'error', id: sid, message: ev.message });
+        else if (ev.type === 'usage' && ev.billedDelta !== undefined) {
+          tokensUsed += ev.billedDelta;
+          progress({ kind: 'usage', id: sid, tokens: tokensUsed });
+        }
+        if (ev.type === 'error') {
+          hadError = true;
+          // 保留原始错误对象：父侧调度层据此识别 429 做重排队（status 只存在于 error 对象上）
+          if (ev.cause !== undefined) lastCause = ev.cause;
+        }
+        if (ev.type === 'aborted') aborted = true;
+        if (ev.type === 'turn_done' && ev.stopReason !== undefined) lastTurnStopReason = ev.stopReason;
       }
+      // A short answer can be complete. Never inject a second user task to pad it.
+      const summary = lastAssistantText(messages);
 
       // 所有 return 点先写终态 status 并落盘，再由 finally 释放活跃锁。
       // 终态事件统一带 summary / toolUses / durationMs / sessionId：外部消费方靠它判断
@@ -743,7 +742,7 @@ export function createSubagentRunner(deps: SubagentRunnerDeps): {
       if (agentDef.standby === true) subSession.standby = true;
       persist();
       progress({ kind: 'end', id: sid, isError: hadError, summary, ...endStats() });
-      return { summary: summary + modelNotice, isError: hadError, stopReason: toSubagentStopReason(lastTurnStopReason), cause: hadError ? lastCause : undefined, diagnostic: hadError ? toDiagnostic(lastCause) : undefined, sessionId };
+      return { summary, isError: hadError, stopReason: toSubagentStopReason(lastTurnStopReason), cause: hadError ? lastCause : undefined, diagnostic: hadError ? toDiagnostic(lastCause) : undefined, sessionId };
     } catch (e) {
       // 未捕获异常（如 provider 层抛出）：同样写终态落盘，保住已有历史
       subSession.status = 'error';
@@ -776,18 +775,18 @@ export function createSubagentRunner(deps: SubagentRunnerDeps): {
 /** 取消息历史里最后一条有文本的 assistant 消息的文本（读内层 message）。 */
 function lastAssistantText(messages: StoredMessage[]): string {
   for (let i = messages.length - 1; i >= 0; i--) {
-    const m = messages[i]!.message;
+    const { message: m, origin } = messages[i]!;
+    if (m.role === 'user' && origin.kind === 'user') break;
     if (m.role !== 'assistant') continue;
     if (typeof m.content === 'string') {
-      if (m.content.trim() !== '') return m.content.trim();
+      if (m.content.trim() !== '') return m.content;
       continue;
     }
     const text = m.content
       .filter((b): b is Anthropic.TextBlock => b.type === 'text')
       .map((b) => b.text)
-      .join('')
-      .trim();
-    if (text !== '') return text;
+      .join('');
+    if (text.trim() !== '') return text;
   }
   return '';
 }

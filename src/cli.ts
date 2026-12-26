@@ -11,8 +11,8 @@ import { versionLine } from './buildInfo.js';
 
 const program = new Command();
 program
-  .name('step')
-  .description('Step Code — 终端编码 agent，由阶跃 Step 系列模型驱动')
+  .name('x-code')
+  .description('X Code — 支持编程和写作的终端智能体')
   .version(versionLine())
   // 允许位置参数（用于 `step-code sessions [list|show|delete] <id>` 子命令检测）
   .allowExcessArguments(true)
@@ -34,8 +34,9 @@ program
   .option('--pi', '用 pi-tui 前端渲染交互界面')
   .option('--no-skills', '禁用 skill 清单注入（调试用：排除 skill 路由对模型的干扰）')
   .option('--no-agents-md', '禁用 AGENTS.md 加载（调试用：排除项目约定对模型的干扰）')
+  .option('--acp-manual', 'ACP/RPC 写入和执行需客户端批准，覆盖配置文件')
   .option('--acp', 'ACP 服务端模式：stdin/stdout JSON-RPC，供 IDE 等外部工具驱动')
-  .option('--rpc', 'Step Code 原生 JSON-RPC 服务端模式');
+  .option('--rpc', 'X Code 原生 JSON-RPC 服务端模式');
 
 // 堆重启动会插入 Node 诊断参数，直接 parse() 会错位吞掉第一个业务参数。
 // 优先使用 main.ts 保存的原始 argv，并在读取后删除，避免继续传给孙进程。
@@ -95,7 +96,7 @@ if (args0 === 'doctor') {
   const { runDoctorConfig } = await import('./config/doctor.js');
   configureLogger({ mode: 'headless' });
   if (program.args[1] !== 'config') {
-    process.stderr.write('usage: step-code doctor config [path] [--test-capabilities]\n');
+    process.stderr.write('usage: x-code doctor config [path] [--test-capabilities]\n');
     process.exit(1);
   }
   const testCapabilities = program.args.includes('--test-capabilities');

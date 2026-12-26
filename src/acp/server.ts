@@ -37,7 +37,10 @@
  *   transport（丢弃并写 stderr）。ACP 模式不并入插件贡献的 MCP，只读 ~/.step-code/mcp.json。
  */
 
+import { streamChunks } from './streamChunks.js';
 import type { Readable, Writable } from 'node:stream';
+import { routeId } from '../config/modelRoute.js';
+import { renderTodoList } from '../tools/todoList.js';
 import { randomUUID } from 'node:crypto';
 import { StringDecoder } from 'node:string_decoder';
 import { isThinkingLevelName, supportsThinkingEffort, THINKING_LEVEL_NAMES, type StepCodeConfig, type ThinkingLevelName } from '../config/config.js';
@@ -45,7 +48,8 @@ import { thinkLevelsOf, thinkStatusLabel, thinkStreamParam } from '../chat/think
 import type { ChatProvider } from '../provider/types.js';
 import { isSystemAuthoredUser, stored, type StoredMessage } from '../agent/message.js';
 import type { LoopHooks, ToolCallRequest, Authorization } from '../agent/hooks.js';
-import { isReadOnly } from '../agent/permission/mode.js';
+import { decide, type PermissionMode } from '../agent/permission/mode.js';
+import { VERSION } from '../version.js';
 import type { SessionStore, SessionData } from '../session/store.js';
 import type { ResumeResult } from '../session/store.js';
 import type { AcpRuntime } from './compose.js';
@@ -59,7 +63,8 @@ import type { GoalStore } from '../agent/goal/store.js';
 import { createSubagentRunner } from '../agent/subagent/runner.js';
 import { SubagentStore } from '../agent/subagent/store.js';
 import { AcpWork } from './work.js';
-import { directReminderRequest, focusReminderProvider } from './reminder.js';
+import { scheduleInstructions } from './reminder.js';
+import { guardPipeOutput } from '../pipeGuard.js';
 
 // ─── JSON-RPC 传输（newline-delimited，server 端） ─────────────────────────
 
@@ -140,11 +145,14 @@ class JsonRpcServer {
     private readonly onNotification: (method: string, params: Record<string, unknown>) => void = () => {},
   ) {
     this.input.on('data', (chunk: Buffer) => this.onData(chunk));
-    this.input.on('end', () => {
+    const onInputClosed = (): void => {
       // 连接断开：拒绝所有在途的 server→client 请求（如未应答的权限弹窗）。
       for (const [, p] of this.pending) p.reject(new Error('client disconnected'));
       this.pending.clear();
-    });
+    };
+    this.input.on('end', onInputClosed);
+    // 宿主异常退出时 stdin 可能发 'error' 而非 'end'：同样拒绝在途请求；常驻监听同时吞掉后续流错误。
+    this.input.on('error', onInputClosed);
   }
 
   private onData(chunk: Buffer): void {
@@ -224,10 +232,19 @@ class JsonRpcServer {
   }
 
   /** server → client request（带 id，等客户端回 result）。用于权限请求等。 */
-  request(method: string, params: Record<string, unknown>): Promise<any> {
+  request(method: string, params: Record<string, unknown>, signal?: AbortSignal): Promise<any> {
     const id = this.reqSeq++;
     return new Promise<any>((resolve, reject) => {
-      this.pending.set(id, { resolve, reject });
+      const cancel = () => {
+        this.pending.delete(id);
+        reject(new Error('permission request cancelled or timed out'));
+      };
+      if (signal?.aborted) return cancel();
+      signal?.addEventListener('abort', cancel, { once: true });
+      this.pending.set(id, {
+        resolve: value => { signal?.removeEventListener('abort', cancel); resolve(value); },
+        reject: error => { signal?.removeEventListener('abort', cancel); reject(error); },
+      });
       const wireMethod = this.protocol === 'native' && method === 'session/request_permission'
         ? 'tool/requestPermission' : method;
       this.write({ jsonrpc: '2.0', id, method: wireMethod, params });
@@ -235,7 +252,12 @@ class JsonRpcServer {
   }
 
   private write(obj: Record<string, unknown>): void {
-    this.output.write(JSON.stringify(obj) + '\n');
+    if (this.output.destroyed) return;
+    try {
+      this.output.write(JSON.stringify(obj) + '\n', () => {});
+    } catch {
+      // 下游已关闭管道：忽略同步写异常（异步 EPIPE 由 output 上的断管监听吞掉）
+    }
   }
 }
 
@@ -249,6 +271,7 @@ interface SessionMcpState {
 }
 
 interface AcpSession {
+  workMode?: 'code' | 'writing';
   goal: GoalMode;
   steering?: { turnId: string; queue: string[]; pauseRequested?: boolean };
   work?: AcpWork;
@@ -265,6 +288,8 @@ interface AcpSession {
   /** 会话级模型覆盖（session/set_config_option 设置）；undefined = 用服务器默认。 */
   model?: string;
   thinking?: ThinkingLevelName;
+  depth?: ThinkingLevelName;
+  todos?: import('../tools/types.js').TodoStore;
   /** 已发出 in_progress 通知的工具调用 id（保证 tool_call 先于权限请求到达）。 */
   announcedTools: Set<string>;
   /** 会话级 MCP 连接（session/new 的 mcpServers）；关闭会话时同步清理。 */
@@ -299,6 +324,10 @@ export interface AcpServerOptions {
    */
   runtime?: AcpRuntime;
   loadRuntime?: () => Promise<AcpRuntime>;
+  /** 启动权限模式：手动（缺省）/ auto / yolo。yolo 下写与执行类工具不再发权限请求。 */
+  permissionMode?: PermissionMode;
+  /** 提示词 profile：coding（缺省）或 writing（仅换身份与表达要求，不改变工具层）。 */
+  profile?: 'coding' | 'writing';
 }
 
 export interface AcpServerStreams {
@@ -307,8 +336,9 @@ export interface AcpServerStreams {
 }
 
 const ACP_PROTOCOL_VERSION = 1;
-const AGENT_NAME = 'step-code';
-const AGENT_VERSION = '1.0.0';
+/** ACP 没有「本会话已批准工具」缓存：编辑器的授权是一次性选项，这里只按模式判定。 */
+const EMPTY_APPROVALS: ReadonlySet<string> = new Set();
+const AGENT_NAME = 'xcode';
 
 export async function startAcpServer(
   options: AcpServerOptions,
@@ -324,6 +354,9 @@ export async function startAcpServer(
   const sessions = new Map<string, AcpSession>();
   const input = streams?.input ?? process.stdin;
   const output = streams?.output ?? process.stdout;
+  // ACP/RPC 客户端宿主或 wrapper 可能异常退出：写端会异步发 EPIPE，stderr 也不能因断管杀进程。
+  guardPipeOutput(output);
+  guardPipeOutput(process.stderr, { swallowAll: true });
   const hasStore = opts.store !== undefined;
   const sessionSetups = new Map<string, Promise<Record<string, unknown>>>();
   const setupSession = (key: string, params: Record<string, unknown>, setup: () => Promise<Record<string, unknown>>) => {
@@ -422,11 +455,14 @@ export async function startAcpServer(
     },
   );
 
-  process.stderr.write(`[${protocol === 'native' ? 'step-code-rpc' : 'acp'}] server started, protocol v${ACP_PROTOCOL_VERSION}\n`);
+  try { process.stderr.write(`[${protocol === 'native' ? 'step-code-rpc' : 'acp'}] server started, protocol v${ACP_PROTOCOL_VERSION}\n`); } catch { /* stderr 已断 */ }
 
   return new Promise<void>((resolve) => {
-    input.on('end', () => {
-      process.stderr.write('[acp] stdin closed, shutting down\n');
+    let shutdownStarted = false;
+    const shutdown = (reason: string): void => {
+      if (shutdownStarted) return;
+      shutdownStarted = true;
+      try { process.stderr.write(`[acp] ${reason}, shutting down\n`); } catch { /* stderr 已断 */ }
       for (const [, session] of sessions) {
         session.controller?.abort();
       }
@@ -440,7 +476,14 @@ export async function startAcpServer(
           await closeSessionMcp(opts.runtime, session.mcp);
         }
         await (opts.runtime?.close() ?? Promise.resolve());
-      })().finally(() => resolve());
+      })().then(() => resolve(), () => resolve());
+    };
+    input.on('end', () => shutdown('stdin closed'));
+    // 宿主异常退出时 stdin 可能发 ECONNRESET/EPIPE 而非 end；非断管类 input error 同样不能未捕获。
+    // end 与 error 可同时到达，靠 shutdownStarted 保证只清理一次；监听常驻以吞掉清理期间的迟到错误。
+    input.on('error', (error: unknown) => {
+      const code = (error as { code?: unknown } | null | undefined)?.code;
+      shutdown(typeof code === 'string' && code !== '' ? `stdin error (${code})` : 'stdin error');
     });
   });
 }
@@ -476,7 +519,7 @@ function handleInitialize(
 
   return {
     protocolVersion: ACP_PROTOCOL_VERSION,
-    agentInfo: { name: AGENT_NAME, title: 'Step Code', version: AGENT_VERSION },
+    agentInfo: { name: AGENT_NAME, title: 'X Code', version: VERSION },
     agentCapabilities: {
       loadSession: hasStore,
       _meta: {
@@ -494,6 +537,8 @@ function handleInitialize(
         }),
         ...(hasStore ? { stepCodeDurableSessions: true, stepCodeHistoryRoles: true } : {}),
         ...(opts.sessionStorageIsolated ? { stepCodeIsolatedSessionStorage: true } : {}),
+        xcodePermissionMode: opts.permissionMode ?? 'manual',
+        xcodeDefaultWorkMode: opts.profile === 'writing' ? 'writing' : 'code',
         stepCodeModels: opts.modelOptions ?? [...models].map(([id, displayName]) => ({ id, displayName, isDefault: id === currentModel })),
       },
       // MCP 在会话创建或恢复时连接；创建后的活动会话不支持热挂。
@@ -510,23 +555,53 @@ export function acpThinkingEfforts(config: StepCodeConfig): {
   supportedEfforts: readonly ThinkingLevelName[];
   defaultEffort: string;
 } {
-  return supportsThinkingEffort(config)
-    ? { supportedEfforts: THINKING_LEVEL_NAMES, defaultEffort: thinkStatusLabel(undefined, config.thinking) ?? 'none' }
-    : { supportedEfforts: [], defaultEffort: 'none' };
+  const supportedEfforts = supportsThinkingEffort(config) ? config.acpEfforts ?? THINKING_LEVEL_NAMES : [];
+  const level = thinkStatusLabel(undefined, config.thinking);
+  return { supportedEfforts, defaultEffort: isThinkingLevelName(level) && supportedEfforts.includes(level) ? level : 'none' };
+}
+
+function currentMode(session: AcpSession, opts: AcpServerOptions): 'code' | 'writing' {
+  return session.workMode ?? session.data?.workMode ?? (opts.profile === 'writing' ? 'writing' : 'code');
+}
+
+function checkedConfig(session: AcpSession, opts: AcpServerOptions): StepCodeConfig {
+  if (!opts.resolveModel) return opts.config;
+  const model = session.model ?? opts.model ?? opts.config.model;
+  const config = opts.resolveModel(model);
+  if (!model || (session.data?.acpRoute && session.data.acpRoute !== routeId(config))) {
+    throw new InvalidParamsError('原会话的模型或渠道已变更，未发送历史消息。请恢复原配置，或新建会话。');
+  }
+  return config;
 }
 
 function sessionConfigOptions(session: AcpSession, opts: AcpServerOptions): Array<Record<string, unknown>> {
   const model = session.model ?? opts.model ?? opts.config.model;
   const models = (opts.modelOptions ?? []).map(({ id, displayName }) => ({ value: id, name: displayName }));
+  let config: StepCodeConfig;
+  try {
+    config = checkedConfig(session, opts);
+  } catch {
+    return [{ id: 'model', name: 'Model', category: 'model', type: 'select', currentValue: model,
+      options: [{ value: model, name: model + '（渠道不可用，请恢复配置或新建会话）' }] }];
+  }
   if (!models.some(({ value }) => value === model)) models.push({ value: model, name: model });
   const options: Array<Record<string, unknown>> = [{
     id: 'model', name: 'Model', category: 'model', type: 'select', currentValue: model, options: models,
   }];
-  const thinking = acpThinkingEfforts(opts.resolveModel?.(model) ?? opts.config);
+  options.push({
+    id: 'work_mode', category: 'mode', name: '工作模式', type: 'select', currentValue: currentMode(session, opts),
+    options: [{ value: 'code', name: '编程' }, { value: 'writing', name: '写作' }],
+  });
+  options.push({
+    id: 'work_depth', name: '工作深度（提示词）', type: 'select', currentValue: session.depth ?? config.acpPresetDepth ?? 'default',
+    options: [{ value: 'default', name: '默认' }, { value: 'low', name: '快速' },
+      { value: 'medium', name: '标准' }, { value: 'high', name: '深入' }],
+  });
+  const thinking = acpThinkingEfforts(config);
   if (thinking.supportedEfforts.length) {
     options.push({
       id: 'thought_level', name: 'Reasoning effort', category: 'thought_level', type: 'select',
-      currentValue: session.thinking ?? thinking.defaultEffort,
+      currentValue: session.thinking && thinking.supportedEfforts.includes(session.thinking) ? session.thinking : thinking.defaultEffort,
       options: [{ value: 'none', name: 'Default' }, ...thinking.supportedEfforts.map((value) => ({ value, name: value }))],
     });
   }
@@ -681,6 +756,9 @@ async function activateSession(
     persistedCount: resumed.session.messages.length - (resumed.closedDanglingToolUse ? 1 : 0),
     controller: null,
     model: resumed.session.model,
+    thinking: resumed.session.acpEffort,
+    depth: resumed.session.acpDepth,
+    todos: { items: structuredClone(resumed.session.todos ?? []) },
     systemPromptAppend,
     announcedTools: new Set(),
     mcp,
@@ -737,6 +815,7 @@ async function handleSessionNew(
     if (opts.store !== undefined) {
       data = opts.store.create(cwd, opts.model ?? opts.config.model ?? '');
       data.id = sessionId;
+      if (opts.resolveModel) data.acpRoute = routeId(opts.resolveModel(data.model));
       opts.store.save(data);
     }
   } catch (error) {
@@ -880,8 +959,13 @@ async function handleSessionFork(
   forked.forkedFrom = sourceId;
   forked.title = resumed.session.title;
   forked.preview = resumed.session.preview;
+  forked.workMode = resumed.session.workMode;
   forked.planMode = resumed.session.planMode;
   forked.thinkOverride = resumed.session.thinkOverride;
+  forked.acpEffort = resumed.session.acpEffort;
+  forked.todos = structuredClone(resumed.session.todos ?? []);
+  forked.acpRoute = resumed.session.acpRoute;
+  forked.acpDepth = resumed.session.acpDepth;
 
   // 事件日志是 resume 的事实源：复制源事件（去掉 metadata，appendWire 会为新会话补元数据）。
   // 源没有事件日志时（极端旧快照）退化为把消息补成 context.append_message，避免分叉后 resume 变空会话。
@@ -901,6 +985,9 @@ async function handleSessionFork(
     persistedCount: forked.messages.length,
     controller: null,
     model: forked.model,
+    thinking: forked.acpEffort,
+    depth: forked.acpDepth,
+    todos: { items: structuredClone(forked.todos ?? []) },
     systemPromptAppend,
     announcedTools: new Set(),
     mcp: { serverNames: [], toolNames: [] },
@@ -918,33 +1005,74 @@ function handleSetConfigOption(
   const sessionId = String(params.sessionId ?? '');
   const session = sessions.get(sessionId);
   if (session === undefined) throw new Error(`ACP: unknown session '${sessionId}'`);
+  checkedConfig(session, opts);
   const optionId = String(params.configId ?? params.id ?? params.optionId ?? '');
   const rawValue = params.value;
+  if (['work_depth', 'thought_level', 'model'].includes(optionId) && session.controller) {
+    throw new InvalidParamsError('Cannot change model or depth during a turn');
+  }
+  const saveSelection = (model: string, effort?: ThinkingLevelName, depth?: ThinkingLevelName) => {
+    if (session.data && opts.store) {
+      const next = { ...session.data, model, acpEffort: effort, acpDepth: depth };
+      if (opts.resolveModel) next.acpRoute = routeId(opts.resolveModel(model));
+      opts.store.save(next);
+      session.data = next;
+    }
+    session.model = model;
+    session.thinking = effort;
+    session.depth = depth;
+  };
+  const selected = session.model ?? opts.model ?? opts.config.model;
+  if (optionId === 'work_depth') {
+    if (rawValue !== 'default' && !isThinkingLevelName(rawValue)) throw new InvalidParamsError('Invalid work depth');
+    saveSelection(selected, session.thinking, rawValue === 'default' ? undefined : rawValue);
+    return { configOptions: sessionConfigOptions(session, opts) };
+  }
+  if (optionId === 'work_mode') {
+    if (rawValue !== 'code' && rawValue !== 'writing') throw new InvalidParamsError('Expected code or writing');
+    if (session.controller) throw new InvalidParamsError('Cannot change work mode during a turn');
+    if (session.data && opts.store) {
+      const next = { ...session.data, workMode: rawValue } satisfies SessionData;
+      opts.store.save(next);
+      session.data = next;
+    }
+    session.workMode = rawValue;
+    return { configOptions: sessionConfigOptions(session, opts) };
+  }
   if (optionId === 'model') {
     // 兼容裸 model id 字符串与 JSON 序列化的 [provider, model] 二元数组。
+    let channel: string | undefined;
     let model: string | undefined;
     if (typeof rawValue === 'string') {
       model = rawValue;
       if (rawValue.startsWith('[')) {
         try {
           const arr = JSON.parse(rawValue);
-          if (Array.isArray(arr) && typeof arr[arr.length - 1] === 'string') model = arr[arr.length - 1];
+          if (Array.isArray(arr) && arr.length === 2 && arr.every(v => typeof v === 'string')) {
+            [channel, model] = arr;
+          }
         } catch {
           // 非 JSON 数组就按裸字符串处理。
         }
       }
     }
-    if (model === undefined) throw new Error('ACP: model option requires a string value');
-    if (model !== (session.model ?? opts.model ?? opts.config.model)) session.thinking = undefined;
-    session.model = model;
+    if (!model?.trim()) throw new Error('ACP: model option requires a string value');
+    const nextConfig = opts.resolveModel?.(model);
+    if (nextConfig && channel !== undefined && channel !== (nextConfig.models?.[model]?.provider ?? nextConfig.provider)) {
+      throw new InvalidParamsError('指定渠道与模型配置不一致，未切换模型。');
+    }
+    const changePreset = model !== selected &&
+      (nextConfig?.acpPresetDepth || opts.resolveModel?.(selected)?.acpPresetDepth);
+    saveSelection(model, model === selected ? session.thinking : undefined, changePreset ? undefined : session.depth);
     return { configOptions: sessionConfigOptions(session, opts) };
   }
   if (optionId === 'thought_level') {
     const config = opts.resolveModel?.(session.model) ?? opts.config;
-    if (!supportsThinkingEffort(config) || (rawValue !== 'none' && !isThinkingLevelName(rawValue))) {
+    const { supportedEfforts } = acpThinkingEfforts(config);
+    if (!supportedEfforts.length || (rawValue !== 'none' && (!isThinkingLevelName(rawValue) || !supportedEfforts.includes(rawValue)))) {
       throw new Error('ACP: unsupported reasoning effort for this model');
     }
-    session.thinking = rawValue === 'none' ? undefined : rawValue;
+    saveSelection(selected, rawValue === 'none' ? undefined : rawValue, session.depth);
     return { configOptions: sessionConfigOptions(session, opts) };
   }
   throw new Error(`ACP: unsupported config option '${optionId}'`);
@@ -971,7 +1099,7 @@ async function handleCompact(session: AcpSession | undefined, opts: AcpServerOpt
   try {
     const { fullCompact, estimateTokens } = await import('../agent/compaction/compact.js');
     const selected = session.model ?? opts.model ?? opts.config.model;
-    const config = opts.resolveModel?.(selected) ?? opts.config;
+    const config = checkedConfig(session, opts);
     const provider = typeof opts.provider === 'function' ? await opts.provider(config) : opts.provider;
     const messages = await fullCompact(provider, session.messages, 6, undefined, opts.resolveModel ? config.model : selected,
       undefined, controller.signal, config.compaction.preserveThinking);
@@ -1030,6 +1158,39 @@ async function handleSessionPrompt(
     throw new Error('ACP: prompt must contain at least one text or image block');
   }
 
+  // Local controls also work in hosts that hide custom config options.
+  const local = !wake && !scheduled && promptBlocks.length === 1 && promptBlocks[0]?.type === 'text';
+  if (local && /^(?:\/tasks|x[ -]?code\s+tasks)$/i.test(promptText.trim())) {
+    const text = '当前会话的任务清单\n' + renderTodoList(session.todos?.items ?? []);
+    server.notify('session/update', { sessionId, sessionUpdate: 'agent_message_chunk', content: { type: 'text', text } });
+    return { stopReason: 'end_turn' };
+  }
+  const config = checkedConfig(session, opts);
+  const command = local
+    ? /^(?:\/|x[ -]?code\s+)(depth|effort)(?:\s+([a-z]+))?$/i.exec(promptText.trim()) : null;
+  if (command) {
+    const native = command[1]!.toLowerCase() === 'effort';
+    const configId = native ? 'thought_level' : 'work_depth';
+    const value = command[2]?.toLowerCase();
+    const options = () => sessionConfigOptions(session, opts);
+    const current = () => options().find(o => o.id === configId);
+    let reply: string;
+    if (!current()) {
+      reply = '当前模型和渠道未声明原生推理档位。可用 X Code depth high 调整工作深度，仅影响提示词。';
+    } else if (value && value !== 'default' && !isThinkingLevelName(value)) {
+      reply = '可选值为 default、low、medium、high。设置未变。';
+    } else {
+      if (value) {
+        handleSetConfigOption({ sessionId, configId, value: native && value === 'default' ? 'none' : value }, sessions, opts);
+        server.notify('session/update', { sessionId, sessionUpdate: 'config_option_update', configOptions: options() });
+      }
+      const level = current()?.currentValue;
+      reply = (native ? '模型推理档位（请求参数）' : '工作深度（仅提示词）') + '：' + (level === 'none' ? 'default' : level);
+    }
+    server.notify('session/update', { sessionId, sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: reply } });
+    return { stopReason: 'end_turn' };
+  }
+
   const userContent: string | any[] = imageBlocks.length > 0
     ? [...(promptText.length > 0 ? [{ type: 'text', text: promptText }] : []), ...imageBlocks]
     : promptText;
@@ -1040,8 +1201,10 @@ async function handleSessionPrompt(
     session.steering = { turnId: meta.stepCodeTurnId, queue: steeringQueue };
   }
   const selectedModel = session.model ?? opts.model ?? opts.config.model;
-  const config = opts.resolveModel?.(selectedModel) ?? opts.config;
-  const thinking = thinkStreamParam(session.thinking, thinkLevelsOf(config.thinking));
+  const levels = acpThinkingEfforts(config).supportedEfforts;
+  const requested = session.thinking ?? (config.thinking?.enabled ? config.thinking.defaultLevel : undefined);
+  const thinking = requested && !levels.includes(requested)
+    ? null : thinkStreamParam(session.thinking, thinkLevelsOf(config.thinking));
   let provider: ChatProvider;
   try {
     provider = typeof opts.provider === 'function' ? await opts.provider(config) : opts.provider;
@@ -1057,6 +1220,9 @@ async function handleSessionPrompt(
     return { sessionId, stopReason: 'cancelled' };
   }
   let persistedCount = session.persistedCount;
+  const chunks = opts.protocol === 'native' ? undefined : streamChunks(
+    chunk => projectEvent(server, session, chunk, config.maxContextSize),
+  );
   let storageError: unknown;
   const writeWire = (events: WireEvent[]): void => {
     if (opts.store === undefined) return;
@@ -1087,9 +1253,11 @@ async function handleSessionPrompt(
   }
 
   try {
-  const [{ runAgent }, { buildSystemPrompt }, { allToolNames }] = await Promise.all([
+  const [{ runAgent }, { buildSystemPrompt }, { loadAgentsMd, DEFAULT_AGENTS_MD_BUDGET_BYTES }, { memorySection, scanMemory }, { allToolNames }] = await Promise.all([
     import('../agent/loop.js'),
     import('../agent/systemPrompt.js'),
+    import('../agent/agentsMd.js'),
+    import('../agent/memory.js'),
     import('../tools/index.js'),
     opts.runtime?.prepareForPrompt(),
   ]);
@@ -1122,24 +1290,38 @@ async function handleSessionPrompt(
     }
   }
   const allowedTools = toolNames.filter((name) =>
-    name !== 'ask_user' && !blockedBySchedule(name) && (name !== 'create_goal' || toolNames.includes('update_goal')));
-  const nativeScheduleInstructions = work && allowedTools.includes('cron_create')
-    ? '\n\n# 当前会话的定时任务\n'
-      + '此会话已启用原生定时，到点会自动唤起当前会话。用户用自然语言安排提醒、一次性定时或周期任务时，直接调用 cron_create。'
-      + '用工具回执确认任务 ID 和下次触发时间。以当前轮的能力为准，历史消息里的「不支持定时」可能来自旧版本。'
-      + '只有用户明确要求创建操作系统计划任务时，才使用 Windows 任务计划程序、cron 等系统调度。'
-    : '';
-  const system = buildSystemPrompt(session.cwd, { pureMode: true, interactiveQuestions: false })
+    name !== 'ask_user' && name !== 'exit_plan_mode' && !name.startsWith('team_')
+    && (work || !(name.startsWith('task_') || name.startsWith('cron_') || name === 'monitor'))
+    && !blockedBySchedule(name) && (name !== 'create_goal' || toolNames.includes('update_goal')));
+  const nativeScheduleInstructions = scheduleInstructions(!!work && allowedTools.includes('cron_create'));
+  // 写作 profile：替换身份与表达要求，并把项目约定（AGENTS.md）与 memory 接回上下文。
+  // 编码 profile 维持 ACP 原有行为（纯净提示词 + skill 清单），不加载 AGENTS.md。
+  const mode = currentMode(session, opts);
+  let systemPrefix = buildSystemPrompt(session.cwd, {
+    mode, pureMode: true, interactiveQuestions: false,
+    includeSkillRouting: !!opts.runtime?.skillSection && allowedTools.includes('skill'),
+  });
+  if (mode === 'writing') {
+    const agentsMd = loadAgentsMd(
+      session.cwd, undefined, config.agentsPaths, config.agentsMdMaxBytes ?? DEFAULT_AGENTS_MD_BUDGET_BYTES,
+    ).text;
+    const memory = config.memory?.enabled === true ? memorySection(scanMemory(session.cwd)) : '';
+    systemPrefix += (agentsMd !== '' ? '\n\n# 项目约定（AGENTS.md）\n\n' + agentsMd : '')
+      + (memory !== '' ? '\n\n' + memory : '');
+  }
+  const guidance = {
+    low: '优先用最短可靠路径解决问题，避免无关探索，保留必要验证。',
+    medium: '围绕目标核对关键依据，解释影响选择的取舍并验证结果。',
+    high: '深入核查会改变结论的假设，寻找反例或替代解释，用有区分力的证据复验。遵守用户要求的交付篇幅。',
+  };
+  const depth = session.depth ?? config.acpPresetDepth;
+  if (depth && isThinkingLevelName(depth)) systemPrefix += '\n\n# 工作深度\n' + guidance[depth];
+  const system = systemPrefix
     + (opts.runtime?.skillSection ?? '')
     + (session.systemPromptAppend ? '\n\n' + session.systemPromptAppend : '')
     + nativeScheduleInstructions;
 
   // 工具授权：只读放行；写/执行类向编辑器发一次性权限请求。
-  const reminder = !wake && imageBlocks.length === 0 && nativeScheduleInstructions
-    && !opts.config.disabledTools?.includes('cron_create')
-    && goal?.status !== 'active' ? directReminderRequest(promptText) : undefined;
-  const turnProvider = reminder ? focusReminderProvider(provider, reminder) : provider;
-
   const hooks: LoopHooks = {
     shouldContinueAfterStop() {
       if (scheduled) return null;
@@ -1154,23 +1336,30 @@ async function handleSessionPrompt(
   };
 
   async function authorize(req: ToolCallRequest, child: boolean): Promise<Authorization> {
+      chunks?.flush();
       // 先确保 tool_call(in_progress) 已建立，权限请求里的 toolCallId 客户端能关联上。
       if (!child) announceToolCall(server, session, req);
       // 白名单硬门先于只读放行与权限弹窗：名单外调用直接拒，不问编辑器。
       if (blockedBySchedule(req.name)) return { decision: 'deny', reason: '定时任务由宿主管理。' };
       const denied = whitelistDeny(req.name, enabledTools);
       if (denied !== null) return denied;
-      if (isReadOnly(req.name)) return { decision: 'allow' };
+      // 权限模式：yolo 全放行；auto 放行写文件、bash 仍需确认；manual 维持原行为。
+      // Dispatch crosses the current provider boundary. Ordinary read-only auto-approval does not apply.
+      if (req.name !== 'external_agent' && decide(req.name, opts.permissionMode ?? 'manual', EMPTY_APPROVALS) === 'allow') {
+        return { decision: 'allow' };
+      }
       try {
         const res = await server.request('session/request_permission', {
           sessionId: session.id,
-          toolCall: { toolCallId: req.id },
+          toolCall: { toolCallId: req.id, title: req.name, rawInput: req.input },
           ...(child ? { _meta: { stepCodeChildPermission: true } } : {}),
           options: [
             { optionId: 'allow-once', name: 'Allow once', kind: 'allow_once' },
             { optionId: 'reject-once', name: 'Reject', kind: 'reject_once' },
           ],
-        });
+        }, req.name === 'external_agent'
+          ? AbortSignal.any([req.signal ?? controller.signal, AbortSignal.timeout(120_000)])
+          : req.signal);
         const optionId = readOptionId(res);
         if (optionId === 'allow-once') return { decision: 'allow' };
         return { decision: 'deny', reason: `工具 ${req.name} 被用户拒绝（编辑器授权弹窗选择了拒绝）` };
@@ -1188,9 +1377,10 @@ async function handleSessionPrompt(
       maxCompactionPerTurn: config.compaction.maxCompactionPerTurn,
       preserveThinking: config.compaction.preserveThinking,
     };
-    const subagentStore = work && opts.store && config.subagent ? new SubagentStore(opts.store) : undefined;
+    // Standard ACP hosts need foreground delegation even without the private background channel.
+    const subagentStore = opts.store && config.subagent ? new SubagentStore(opts.store) : undefined;
     const subagent = subagentStore && createSubagentRunner({
-      provider, cwd: session.cwd, apiKey: config.apiKey, baseUrl: config.baseUrl, config, compaction,
+      provider, cwd: session.cwd, apiKey: config.apiKey, baseUrl: config.baseUrl, config, compaction, thinking,
       hooks: { authorizeToolCall: (req) => authorize(req, true) },
       maxDepth: config.subagent.maxDepth, maxStepsDefault: config.subagent.maxSteps,
       subagentMaxConcurrent: config.subagent.maxConcurrent,
@@ -1222,7 +1412,7 @@ async function handleSessionPrompt(
       continuation = undefined;
       let failed = false;
       for await (const ev of runAgent({
-        provider: turnProvider,
+        provider,
         system,
         ctx: {
           cwd: session.cwd,
@@ -1231,6 +1421,7 @@ async function handleSessionPrompt(
           baseUrl: config.baseUrl,
           signal: controller.signal,
           onToolActivity: (toolCallId) => {
+            chunks?.flush();
             server.notify('session/update', {
               sessionId,
               sessionUpdate: 'tool_call_update',
@@ -1239,6 +1430,15 @@ async function handleSessionPrompt(
             });
           },
           attachments: opts.store?.attachments,
+          todos: {
+            items: (session.todos ??= { items: [] }).items,
+            persist(items) {
+              if (!opts.store || !session.data) return;
+              const next = { ...session.data, todos: structuredClone(items) };
+              opts.store.save(next);
+              session.data = next;
+            },
+          },
           background: work?.background,
           cron: work?.cron,
           runSubagent: subagent?.run,
@@ -1265,12 +1465,13 @@ async function handleSessionPrompt(
         thinking,
         maxIterations: 50,
         // ACP has no structured question callback, even when explicitly allowlisted.
-        allowedTools: reminder ? ['cron_create'] : allowedTools,
+        allowedTools,
         hooks,
         onBeforeCompaction: flushMessages,
         onWireEvent: (event) => {
           writeWire([event]);
           if (event.type === 'context.apply_compaction') {
+            chunks?.flush();
             persistedCount = session.messages.length;
             session.persistedCount = persistedCount;
             server.notify('session/update', { sessionId, sessionUpdate: 'step_code_context_compacted' });
@@ -1279,7 +1480,12 @@ async function handleSessionPrompt(
       })) {
         if (ev.type === 'continuation') continuation = ev.inject;
         if (ev.type === 'error') failed = true;
-        projectEvent(server, session, ev, config.maxContextSize);
+        if (chunks && (ev.type === 'text' || ev.type === 'thinking_delta')) {
+          chunks.push(ev);
+        } else {
+          chunks?.flush();
+          projectEvent(server, session, ev, config.maxContextSize);
+        }
         if (ev.type === 'attempt_start' || ev.type === 'tool_end') flushMessages();
       }
       if (session.steering?.pauseRequested && !controller.signal.aborted && (continuation || steeringQueue.length > 0)
@@ -1299,13 +1505,17 @@ async function handleSessionPrompt(
       flushMessages();
     } while (!controller.signal.aborted);
   } catch (e: any) {
+    chunks?.flush();
     if (storageError !== undefined) throw storageError;
     if (!controller.signal.aborted) notifyPromptError(server, sessionId, e instanceof Error ? e.message : String(e));
   } finally {
+    chunks?.flush();
     try {
       flushMessages();
       if (opts.store !== undefined && session.data !== undefined) {
         session.data.messages = session.messages;
+        session.data.todos = structuredClone(session.todos?.items ?? []);
+        if (opts.resolveModel) session.data.acpRoute = routeId(config);
         session.data.model = session.model ?? session.data.model;
         opts.store.save(session.data);
       }

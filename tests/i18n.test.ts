@@ -502,7 +502,7 @@ describe('批次二关键 key：zh 插值与 en 对照', () => {
       '/help（/?） — 显示可用命令',
     );
     setLocale('en');
-    expect(t('cmd.helpText.line', { name: 'exit', alias: '', describe: t('cmd.exit') })).toBe('/exit — Quit Step Code');
+    expect(t('cmd.helpText.line', { name: 'exit', alias: '', describe: t('cmd.exit') })).toBe('/exit — Quit X Code');
   });
 
   it('loop.maxIterations / factory.unknownProvider 插值', () => {

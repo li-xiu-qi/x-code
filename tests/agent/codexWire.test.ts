@@ -71,3 +71,114 @@ describe('Codex 请求资源清理', () => {
     }
   });
 });
+
+function mockServer() {
+  const input = new PassThrough();
+  const output = new PassThrough();
+  const wire = new CodexAppServerWire(input, output);
+  const controller = new AbortController();
+  const sent: Array<{ method?: string; id?: string | number; params?: unknown; result?: unknown }> = [];
+  const send = (msg: unknown): void => { input.write(JSON.stringify(msg) + '\n'); };
+  output.on('data', (chunk) => { sent.push(JSON.parse(chunk.toString())); });
+  const start = async (policy = {}) => {
+    const pending = wire.startThread('/repo', controller.signal);
+    send({ id: sent.at(-1)?.id, result: { thread: { id: 't' }, ...policy } });
+    await pending;
+  };
+  const run = () => {
+    const pending = wire.runTurn('task', controller.signal);
+    send({ id: sent.at(-1)?.id, result: { turn: { id: 'u', status: 'inProgress' } } });
+    return pending;
+  };
+  const answer = (text: string, phase: string | null = 'final_answer') =>
+    send({ method: 'item/completed', params: { threadId: 't', turnId: 'u', item: { type: 'agentMessage', phase, text } } });
+  const finish = (status: string, error: unknown = null) =>
+    send({ method: 'turn/completed', params: { threadId: 't', turn: { id: 'u', status, error } } });
+  return { wire, controller, sent, send, start, run, answer, finish };
+}
+
+describe('Codex 只读执行与终态', () => {
+  it('两层请求都显式限制权限，允许通知早于响应处理', async () => {
+    const server = mockServer();
+    await server.start({ sandbox: { type: 'readOnly' }, approvalPolicy: 'never' });
+    const result = server.run();
+    expect(server.sent[0]).toMatchObject({ method: 'thread/start', params: { sandbox: 'read-only', approvalPolicy: 'never' } });
+    expect(server.sent[1]).toMatchObject({ method: 'turn/start', params: {
+      sandboxPolicy: { type: 'readOnly', networkAccess: false }, approvalPolicy: 'never',
+    } });
+    server.send({ method: 'error', params: { threadId: 't', turnId: 'u', willRetry: true } });
+    server.answer('结果');
+    server.finish('completed');
+    await expect(result).resolves.toEqual({ text: '结果', stopReason: 'completed' });
+  });
+
+  it('实际策略放宽时拒绝提交任务', async () => {
+    await expect(mockServer().start({ sandbox: { type: 'workspaceWrite' } })).rejects.toThrow(/read-only/);
+  });
+
+  it('拒绝字符串与数字 ID 的审批，不授予权限', async () => {
+    const { send, sent } = mockServer();
+    send({ id: 'cmd', method: 'item/commandExecution/requestApproval', params: { availableDecisions: ['accept', 'decline'] } });
+    send({ id: 2, method: 'item/fileChange/requestApproval', params: {} });
+    send({ id: 3, method: 'item/permissions/requestApproval', params: {} });
+    send({ id: 4, method: 'execCommandApproval', params: {} });
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    expect(sent.map(({ id, result }) => [id, result])).toEqual([
+      ['cmd', { decision: 'decline' }], [2, { decision: 'decline' }],
+      [3, { permissions: {}, scope: 'turn' }], [4, { decision: 'denied' }],
+    ]);
+  });
+
+  it.each(['failed', 'completed'])('已有文本也不能掩盖 %s 携带的错误', async (status) => {
+    const server = mockServer();
+    await server.start();
+    const result = server.run();
+    server.answer('partial');
+    server.finish(status, { message: 'quota exceeded' });
+    await expect(result).rejects.toThrow(/quota exceeded/);
+  });
+
+  it('不可重试的错误直接结束等待', async () => {
+    const server = mockServer();
+    await server.start();
+    const result = server.run();
+    server.send({ method: 'error', params: { threadId: 't', turnId: 'u', error: { message: 'bad request' }, willRetry: false } });
+    await expect(result).rejects.toThrow(/bad request/);
+  });
+
+  it('中断不返回部分答案', async () => {
+    const server = mockServer();
+    await server.start();
+    const result = server.run();
+    server.answer('partial');
+    server.finish('interrupted');
+    await expect(result).resolves.toEqual({ text: '', stopReason: 'aborted' });
+  });
+
+  it('本地取消优先于同一轮完成通知，发送带 ID 的中断请求', async () => {
+    const server = mockServer();
+    await server.start();
+    const result = server.run();
+    await Promise.resolve();
+    server.answer('partial');
+    server.finish('completed');
+    server.controller.abort();
+    await expect(result).resolves.toEqual({ text: '', stopReason: 'aborted' });
+    expect(server.sent.at(-1)).toMatchObject({ id: expect.any(Number), method: 'turn/interrupt' });
+    server.wire.close();
+  });
+
+  it('空白、过程消息和上一轮答案都不能算本轮输出', async () => {
+    const server = mockServer();
+    await server.start();
+    const first = server.run();
+    server.answer('previous', null);
+    server.finish('completed');
+    await first;
+    const result = server.run();
+    server.answer('progress', 'commentary');
+    server.answer('  ');
+    server.finish('completed');
+    await expect(result).rejects.toThrow(/no final answer/);
+  });
+});

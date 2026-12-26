@@ -84,6 +84,10 @@ export interface SessionData extends SessionMeta {
   mode?: PermissionMode;
   /** 工作模式快照（会话级，随会话持久化；恢复时读回，旧快照缺失回退启动默认）。 */
   workMode?: WorkMode;
+  /** Channel fingerprint, without credentials. */
+  acpRoute?: string;
+  acpDepth?: 'low' | 'medium' | 'high';
+  acpEffort?: 'low' | 'medium' | 'high';
   /** 会话级思考深度覆盖（'off' / 档位名，如 'low' / 'medium' / 'high'），undefined = 回退 config 默认。 */
   thinkOverride?: string;
   /** 会话级 Plan 模式。 */

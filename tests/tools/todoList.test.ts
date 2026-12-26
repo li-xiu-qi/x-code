@@ -27,7 +27,18 @@ describe('todo_list 工具', () => {
       { title: '新2', status: 'in_progress' },
     ]);
     expect(r.content).toContain('新2');
-    expect(r.content).toContain('一个 in_progress'); // 软约束提醒
+    expect(r.content).not.toContain('一个 in_progress');
+  });
+
+  it('允许并行和全部完成，回执不催促虚构进行项', async () => {
+    const store: TodoStore = { items: [] };
+    for (const status of ['in_progress', 'done'] as const) {
+      const todos = ['A', 'B'].map(title => ({ title, status }));
+      const result = await todoListTool.execute({ todos }, ctxWith(store));
+      expect(result.isError).toBe(false);
+      expect(store.items).toEqual(todos);
+      expect(result.content).not.toContain('恰好一个');
+    }
   });
 
   it('传空数组 → 清空', async () => {

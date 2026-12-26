@@ -1,7 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { buildSystemBlocks, prepareMessages, withToolCacheControl } from '../prepare.js';
 import type { ChatProvider, ThinkingParam } from '../types.js';
-import { stepEffortParam } from './stepCommon.js';
+import { stepEffortParam, stepSourceHeaders } from './stepCommon.js';
 
 /** {@link StepMessagesProvider} 构造参数。 */
 export interface StepMessagesProviderOptions {
@@ -75,7 +75,7 @@ export class StepMessagesProvider implements ChatProvider {
       apiKey: options.apiKey,
       baseURL: options.baseUrl,
       maxRetries: 0,
-      defaultHeaders: { 'x-atg-source': 'step-code' },
+      defaultHeaders: stepSourceHeaders(options.baseUrl),
     });
     this.model = options.model;
     this.maxTokens = options.maxTokens;

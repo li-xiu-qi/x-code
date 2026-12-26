@@ -7,16 +7,22 @@ import type { ChatProvider } from '../provider/types.js';
 import { SessionStore } from '../session/store.js';
 import { GoalStore } from '../agent/goal/store.js';
 import { configureLogger } from '../utils/logger.js';
+import { resolveStartupMode } from '../agent/permission/mode.js';
 import { acpThinkingEfforts, startAcpServer } from './server.js';
 
 export async function runAcp(options: {
   cwd?: string;
+  mode?: string;
   model?: string;
   provider?: string;
   yolo?: boolean;
   auto?: boolean;
+  acpManual?: boolean;
   skills?: boolean;
 }, protocol: 'acp' | 'native' = 'acp'): Promise<void> {
+  if (options.acpManual && (options.yolo || options.auto)) {
+    throw new Error('--acp-manual cannot be combined with --auto or --yolo');
+  }
   if (options.yolo && options.auto) {
     throw new Error('错误：--yolo 与 --auto 不能同时使用（请只选一个权限模式）。');
   }
@@ -31,11 +37,24 @@ export async function runAcp(options: {
     try {
       const resolved = resolveModelEntry(baseConfig, alias);
       if (!resolved) continue;
-      const id = entry.provider || entry.baseUrl || entry.apiKey || entry.apiKeyEnv ? alias : resolved.model;
+      const id = entry.acpDeepShortcut || entry.provider || entry.baseUrl || entry.apiKey || entry.apiKeyEnv ? alias : resolved.model;
       models.set(id, { config: resolved, displayName: entry.displayName ?? alias });
     } catch {
       // Invalid channel/credential combinations must not appear as selectable models.
     }
+  }
+  // The host can select a shortcut through its regular model picker.
+  // Only the alias changes. The provider still receives the resolved upstream ID.
+  for (const [alias, entry] of Object.entries(baseConfig.models ?? {})) {
+    if (!entry.acpDeepShortcut) continue;
+    const item = models.get(alias);
+    if (!item) continue;
+    const id = alias + '--xcode-deep';
+    if (models.has(id) || baseConfig.models?.[id]) throw new Error('Duplicate ACP shortcut: ' + id);
+    models.set(id, {
+      config: { ...item.config, acpPresetDepth: 'high' },
+      displayName: item.displayName + ' · 深入工作',
+    });
   }
   const defaultModel = models.has(baseConfig.model) ? baseConfig.model : config.model;
   if (!models.has(defaultModel)) models.set(defaultModel, { config, displayName: defaultModel });
@@ -44,9 +63,9 @@ export async function runAcp(options: {
     if (!id || id === defaultModel) return defaultSelection;
     const configured = models.get(id);
     if (configured) return configured.config;
+    if (id.endsWith('--xcode-deep')) throw new Error('ACP shortcut is no longer configured: ' + id);
     if (id === defaultSelection.model) return defaultSelection;
-    // Existing ACP sessions stored raw model IDs. Keep using the default channel for those IDs.
-    return { ...defaultSelection, model: id };
+    throw new Error('原模型已不可用，未发送历史消息。请恢复原渠道配置，或新建会话。');
   };
   setLocale(config.language ?? 'zh');
   if (diagnostics) {
@@ -86,8 +105,22 @@ export async function runAcp(options: {
 
   const sessionDir = process.env.STEP_CODE_ACP_SESSION_DIR?.trim();
   const store = new SessionStore(sessionDir || undefined);
+  // CLI flag 压过 config.toml 的 permission_mode；ACP 侧据此决定是否发权限请求。
+  // 之前 --yolo/--auto 只做互斥校验、未传给 server，导致 ACP 下必须逐次人工审批。
+  const permissionMode = resolveStartupMode({
+    flag: options.acpManual ? 'manual' : options.yolo ? 'yolo' : options.auto ? 'auto' : undefined,
+    config: baseConfig.permissionMode,
+  });
+  if (options.mode !== undefined && options.mode !== 'code' && options.mode !== 'writing') {
+    throw new Error('Invalid --mode (expected code or writing)');
+  }
+  const legacy = process.env.STEP_CODE_PROFILE;
+  const mode = options.mode ?? (legacy === 'writing' ? 'writing'
+    : legacy === 'coding' || legacy === 'code' ? 'code' : baseConfig.workMode);
+  const profile = mode === 'writing' ? 'writing' : 'coding';
   await startAcpServer({
     protocol, config, cwd, provider, model: defaultModel, providerName, loadRuntime, resolveModel,
+    permissionMode, profile,
     modelOptions: [...models].map(([id, item]) => ({
       id, displayName: item.displayName, isDefault: id === defaultModel, ...acpThinkingEfforts(item.config),
     })),

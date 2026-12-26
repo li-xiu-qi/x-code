@@ -89,7 +89,7 @@ const zh = {
   'input.ctrlB.hint': '  · Ctrl+B 把当前任务转到后台（任务继续跑，完成时通知）',
 
   // --- 欢迎框（WelcomeBox）---
-  'welcome.title': 'Welcome to Step Code!',
+  'welcome.title': 'Welcome to X Code!',
   'welcome.helpHint': '输入 /help 查看命令',
 
   // --- 工具调用行（ToolCall）---
@@ -737,7 +737,7 @@ const zh = {
   'cmd.plugin.sub.remove': '卸载 plugin（id）',
   'cmd.plugin.sub.info': '查看 plugin 详情（id）',
   'cmd.plugin.sub.dynamic': '已安装 plugin（{id}）',
-  'cmd.exit': '退出 Step Code',
+  'cmd.exit': '退出 X Code',
   'cmd.tasks': '查看后台任务（列表 + 输出预览，可停止运行中任务）',
   'cmd.helpText.aliasSuffix': '（/{aliases}）',
   'cmd.helpText.line': '/{name}{alias} — {describe}',
@@ -848,8 +848,8 @@ const zh = {
     '渠道「{channel}」（type={channelType}）未配置自己的 key，但当前回落目标是顶层 provider（{topProvider}）的全局 key。跨服务商借用 key 会泄露到错误端点，已拒绝。请为该渠道配置 api_key 或 api_key_env，或将顶层 provider 改为 {channelType}。',
 
   // --- 首次运行引导（FirstRunSetup）---
-  'firstRun.title': '欢迎使用 Step Code！',
-  'firstRun.initTitle': 'Step Code 初始化配置',
+  'firstRun.title': '欢迎使用 X Code！',
+  'firstRun.initTitle': 'X Code 初始化配置',
   'firstRun.hint': '未检测到 API key。请配置后继续使用：',
   'firstRun.initHint': '配置或更新 API Key 与默认模型（写入 ~/.step-code/config.toml）：',
   'firstRun.optionPlan': 'StepFun Plan 订阅',
@@ -951,7 +951,7 @@ const en: Record<keyof typeof zh, string> = {
   'input.exitPrimed': '  · Press Ctrl+C again to exit',
   'input.ctrlB.hint': '  · Ctrl+B to move the current task to background (keeps running, notifies on completion)',
 
-  'welcome.title': 'Welcome to Step Code!',
+  'welcome.title': 'Welcome to X Code!',
   'welcome.helpHint': 'Type /help to see commands',
 
   'toolCall.elapsed': '  running {dur}',
@@ -1558,7 +1558,7 @@ const en: Record<keyof typeof zh, string> = {
   'cmd.plugin.sub.remove': 'Uninstall plugin (id)',
   'cmd.plugin.sub.info': 'View plugin details (id)',
   'cmd.plugin.sub.dynamic': 'Installed plugin ({id})',
-  'cmd.exit': 'Quit Step Code',
+  'cmd.exit': 'Quit X Code',
   'cmd.tasks': 'Browse background tasks (list + output preview; stop running tasks)',
   'cmd.helpText.aliasSuffix': ' (/{aliases})',
   'cmd.helpText.line': '/{name}{alias} — {describe}',
@@ -1664,8 +1664,8 @@ const en: Record<keyof typeof zh, string> = {
     'Channel "{channel}" (type={channelType}) has no key of its own, but the fallback is the top-level provider ({topProvider}) global key. Borrowing a key across providers would send it to the wrong endpoint; refused. Configure api_key or api_key_env for this channel, or change the top-level provider to {channelType}.',
 
   // --- First-run setup (FirstRunSetup) ---
-  'firstRun.title': 'Welcome to Step Code!',
-  'firstRun.initTitle': 'Step Code Setup',
+  'firstRun.title': 'Welcome to X Code!',
+  'firstRun.initTitle': 'X Code Setup',
   'firstRun.hint': 'No API key detected. Please configure one to continue:',
   'firstRun.initHint': 'Configure or update API key and default model (writes ~/.step-code/config.toml):',
   'firstRun.optionPlan': 'StepFun Plan Subscription',

@@ -6,33 +6,13 @@ import { resolvePath } from './fsutil.js';
 import { summarizeError } from '../provider/retry.js';
 
 const schema = z.object({
-  description: z
-    .string()
-    .optional()
-    .describe(
-      '子任务简述（3-5 词），显示在用户界面的进度卡片上。' +
-        '给进度卡片用的标题——短、具体、能让人一眼知道这条任务在干嘛。',
-    ),
-  prompt: z
-    .string()
-    .optional()
-    .describe(
-      '完整任务描述。子 agent 看不到当前对话，所有必要背景、上下文、约束都要写进来。' +
-        '含糊的 prompt 产出的结果也含糊——背景写够 3 行，子 agent 少猜 1 轮。' +
-        '\n\n派生子 agent 前必须确认的环境信息（不确定就用工具查，别让子 agent 猜）：' +
-        '\n- 工作目录的绝对路径' +
-        '\n- 需要的运行时/工具链是否已安装及版本（如 Godot 4.6、Python 3.12、Node 20）' +
-        '\n- 项目是否已初始化（如 Godot 项目是否有 project.godot、Node 项目是否有 package.json）' +
-        '\n- 相关的配置文件、密钥、环境变量是否就绪' +
-        '\n\n这些信息你不确定就别派——先自己用 bash/glob 查清楚，再写进 prompt。' +
-        '子 agent 停下来检查环境是你的失职，不是它的错。',
-    ),
-  subagent_type: z
-    .string()
-    .optional()
-    .describe(
-      '子 agent 角色名。可选角色见 system prompt 的「可派生的子 agent 角色」清单；省略默认 general。',
-    ),
+  description: z.string().optional().describe('进度卡片上的简短任务名。'),
+  prompt: z.string().optional().describe(
+    '说明要解决的问题、必要材料、授权范围和预期结果。已知且相关的路径或环境信息可直接提供。调查任务可让执行者自行定位，不传密钥。',
+  ),
+  subagent_type: z.string().optional().describe(
+    '默认 general，仅读取和检索用 explore。外部一次性任务使用对应 CLI 默认模型。claude-code 禁用工具，codex 只读，antigravity 不批准权限请求。',
+  ),
   agent_file: z
     .string()
     .optional()
@@ -58,7 +38,7 @@ const schema = z.object({
   model: z
     .string()
     .optional()
-    .describe('覆盖子 agent 的模型（别名或裸 id）。优先级高于 agent 模板定义的 model，仅当次派生生效。留空则用模板默认值。'),
+    .describe('新任务可指定已配置的模型别名或 inherit（沿用父模型）。省略时使用角色默认值。恢复与分支沿用已保存的模型，不能更换渠道。'),
   scope: z
     .array(z.string())
     .optional()
@@ -118,23 +98,8 @@ function formatSubagentResult(
 export const spawnAgentTool: ToolDef<z.infer<typeof schema>> = {
   name: 'spawn_agent',
   description:
-    '派生一个子 agent 处理子任务（全新上下文、受限工具、只回摘要）。委派同时把大量中间过程（文件原文、搜索结果）挡在你的上下文之外——你拿回的是结论，不是一堆原始输出。\n' +
-    '可选角色见 system prompt 的「可派生的子 agent 角色」清单，subagent_type 省略时用 general。\n' +
-    '派生后用 subagent_list 查看运行状态，subagent_kill 删除不需要的会话，subagent_status 查看详情。\n' +
-    '\n' +
-    '写 prompt：\n' +
-    '- 子 agent 零上下文，没看过这段对话。像给刚进门的同事交接一样写：目标是什么、你已经知道什么、具体要它做什么。\n' +
-    '- 查找类任务（读某个文件、跑某条命令）：把准确路径或命令写进 prompt，别让它去搜你已经知道的东西。\n' +
-    '- 调查类任务（搞清楚 X、查为什么 Y）：给问题，别给规定步骤——前提一旦不成立，预设步骤就成了累赘。\n' +
-    '- 不要委派理解。别写「基于你的调研，把它实现掉」这类句式，那是把本该你做的综合推给了子 agent。任务依赖某个文件路径或行号时，自己先定位好再写进 prompt。\n' +
-    '\n' +
-    '不要派生的情况：路径已知的单文件读取、2-3 个文件内的定向搜索、一两步就能做完的事——自己做更快。委派有上下文交接成本，任务够重才划算。\n' +
-    '\n' +
-    '派生之后：那块范围就交给它了。不要并行重做它正在做的搜索和读取，也不要中途放弃自己接管——两者都会抵消委派本身省下的上下文。\n' +
-    '\n' +
-    '返回串带子会话 id，需要在它已有工作基础上继续时用 resume=<id> 续跑（不新建会话、不占派生配额）。\n' +
-    '如需带着历史上下文但独立推进新会话（源会话不受影响），用 fork=<id>（新建会话，历史全量复制）。\n' +
-    '一次要并行几个独立子任务，在同一轮里发多个 spawn_agent，并用 scope 声明各自的目标路径；scope 互不重叠的会并行执行，重叠或未声明的串行。带依赖的多阶段编排或大批量同构 fan-out 改用 dynamic_workflow 工具。',
+    '派生子任务，按交付目标选择角色。新任务不假定共享对话历史。只有允许向对应执行者披露的材料才能传入。' +
+    '已有内部会话按需 resume 或 fork。需要结果才能继续时前台执行，宿主支持且有独立工作时可后台执行。',
   schema,
   // 并行判据按「写的是不是同一个地方」而非「有没有写权限」：
   // - 只读模板（tools 不含写工具）→ {kind:'none'}，与任何 access 不冲突，多个只读

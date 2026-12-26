@@ -420,10 +420,8 @@ export async function* runAgent(opts: RunAgentOptions): AsyncGenerator<AgentEven
    * `measuredLength` 重建覆盖；把它放进指纹会让每次 system 刷新都丢弃有效锚点，
    * 而 system 变化对 token 数的影响远小于换模型。
    */
-  const usageEnvelope = ((): string => {
-    const toolSig = estimateTextTokens(JSON.stringify(toAnthropicTools(allowedTools)));
-    return `${providerName ?? ''}|${model ?? ''}|${toolSig}`;
-  })();
+  const toolTokens = estimateTextTokens(JSON.stringify(toAnthropicTools(allowedTools)));
+  const usageEnvelope = `${providerName ?? ''}|${model ?? ''}|${toolTokens}`;
   /**
    * 缓存前缀指纹：判定「这次没命中是不是因为前缀变了」。
    *
@@ -461,8 +459,7 @@ export async function* runAgent(opts: RunAgentOptions): AsyncGenerator<AgentEven
    *
    * 取一次不逐回合重算：动态注册的工具会让 tools 略有变化，量级远小于本项修正的偏差。
    */
-  const frameworkTokens =
-    estimateTextTokens(system) + estimateTextTokens(JSON.stringify(toAnthropicTools(allowedTools)));
+  const frameworkTokens = estimateTextTokens(system) + toolTokens;
   /**
    * 纯估算口径下的「当前总占用」：历史估算 + 框架固定开销。
    *
@@ -646,7 +643,8 @@ export async function* runAgent(opts: RunAgentOptions): AsyncGenerator<AgentEven
       // 压缩前估算基线。maybeCompact 会就地改写 messages，压缩后再也算不出
       // 「压缩前」的估算——饱和判据要用的比例必须在改写前取快照
       // （见 scaledUsedAfterCompaction）。
-      const preflightEstimate = estimatedUsedWithFramework();
+      // 已有真实用量时，只有即将压缩才需要完整的估算基线。无锚点时沿用刚算过的值。
+      const beforeCompaction = () => anchor === undefined ? preflightUsed : estimatedUsedWithFramework();
       /**
        * 压缩是否已到「压不动」的地步：上次压完的占用（可达下限）仍在阈值之上。
        *
@@ -683,6 +681,7 @@ export async function* runAgent(opts: RunAgentOptions): AsyncGenerator<AgentEven
 
       // blockRatio 命中或新的堆压力：强制阻塞压缩，不计入 maxCompactionPerTurn 限制
       if ((shouldBlock(preflightUsed, compaction) || compactForHeap) && compactAllowed) {
+        const preflightEstimate = beforeCompaction();
         opts.onBeforeCompaction?.();
         const outcome = await maybeCompact(
           provider,
@@ -725,6 +724,7 @@ export async function* runAgent(opts: RunAgentOptions): AsyncGenerator<AgentEven
           yield { type: 'notice', message: t('loop.compactFailed') };
         }
       } else if (compactAllowed && shouldCompact(preflightUsed, compaction) && compactionCount < (compaction.maxCompactionPerTurn ?? Infinity)) {
+        const preflightEstimate = beforeCompaction();
         opts.onBeforeCompaction?.();
         const outcome = await maybeCompact(
           provider,
@@ -990,7 +990,7 @@ export async function* runAgent(opts: RunAgentOptions): AsyncGenerator<AgentEven
           overflowAnchor !== undefined
             ? overflowAnchor.total + estimateTokens(messages.slice(overflowAnchor.measuredLength))
             : estimatedUsedWithFramework();
-        const overflowEstBefore = estimatedUsedWithFramework();
+        const overflowEstBefore = overflowAnchor === undefined ? overflowUsedBefore : estimatedUsedWithFramework();
         // 溢出保命路径：不带 cacheGate（腾空间优先于保缓存），门槛也压到 1 token（能省就省）
         const micro = microCompact(messages, keepRecent, undefined, 1);
         if (micro.clearedCount > 0) {

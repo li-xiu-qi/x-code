@@ -216,6 +216,8 @@ endpoint 解析优先级：[search.web]/[search.image] → [search] → 主会�
 | max_context_size | number | 覆盖顶层 |
 | max_tokens | number | 覆盖顶层 |
 | display_name | string | 选择器与状态栏展示名 |
+| acp_deep_shortcut | boolean | 在 ACP 模型菜单增加深入工作入口，只调整提示词，不更换上游模型 |
+| acp_efforts | string[] | 声明渠道实际支持的原生推理档位，从 low、medium、high 中选择。空数组禁用档位，不会让不支持的渠道获得新能力 |
 | capabilities | string[] | 能力标记（如 thinking / image_in），原样透传给多模态门控 |
 | image_max_edge_px | number | 无（read_media 回退全局 2048） | 图片输入长边上限（像素），read_media 降采样阈值；可按别名放宽或收紧，下限钳制 256 |
 | image_budget_bytes | number | 无（read_media 回退全局 262144） | 单图交付字节预算（经济性预算，非 API 硬限制）；需要原图精度的读图场景按别名放宽，下限钳制 16384 |

@@ -916,8 +916,7 @@ export class PiChat {
       primary: true,
       overscroll: 'chain',
       // 滚动条方案：固定最右一列、整条轨道都画字符、hover 只换字符不换列位、保留目标格
-      // 原背景。早期自绘方案（左四分之一块 + hover 扩 2 列）试了四轮都不满意，问题与结论见
-      // step-code-product-design/参考资料/TUI与渲染/20260926-*.md。
+      // 原背景。
       scrollbar: 'auto',
       // thumb：白（SGR 37）。静止画 ┃（U+2503 粗竖线），hover/拖拽画 █（全块），
       // 同在字符格内从「线」变「实心」，不做宽度跳变。
@@ -2663,10 +2662,6 @@ ${task.output === '' ? '（暂无输出）' : task.output}`,
 
       case 'compact':
         await this.runCompact();
-        return;
-
-      case 'heapdump':
-        await this.runHeapdump();
         return;
 
       case 'export-debug-zip':
@@ -4802,32 +4797,6 @@ ${task.output === '' ? '（暂无输出）' : task.output}`,
     }
   }
 
-  /** 手动生成 V8 堆快照供内存泄漏排查（/heapdump）。 */
-  private async runHeapdump(): Promise<void> {
-    const v8 = await import('node:v8');
-    const path = await import('node:path');
-    const life = await import('../lifecycle.js');
-    const dir = life.diagDir();
-    const filename = `heap-${Date.now()}-${process.pid}.heapsnapshot`;
-    const fullPath = path.join(dir, filename);
-    const m = process.memoryUsage();
-    this.push({
-      kind: 'note',
-      text: `正在写入堆快照（当前已用堆 heapUsed: ${Math.round(m.heapUsed / 1048576)}MB / 总堆 heapTotal: ${Math.round(m.heapTotal / 1048576)}MB）…`,
-    });
-    this.tui.requestRender();
-    try {
-      const actualPath = v8.writeHeapSnapshot(fullPath);
-      this.push({
-        kind: 'note',
-        text: `✓ 堆快照写入成功：${actualPath || fullPath}\n可在 Chrome 打开 chrome://inspect 点击 "Open dedicated DevTools for Node" -> 进入 Memory 面板加载此文件排查 Retained Size。`,
-      });
-    } catch (e) {
-      this.push({ kind: 'error', text: `生成堆快照失败：${(e as Error).message}` });
-    }
-    this.tui.requestRender();
-  }
-
   /**
    * 回合收尾的统一出口：决定下一步是发队首消息、走 goal 续接，还是就此空闲。
    *
@@ -5530,6 +5499,7 @@ ${task.output === '' ? '（暂无输出）' : task.output}`,
     const hooks = this.buildHooks();
     const compaction = this.compactionBinding;
     const subagentRunner = createSubagentRunner({
+      thinking: thinkStreamParam(this.thinkOverride, thinkLevelsOf(this.deps.config.thinking)),
       provider: this.provider,
       cwd: this.deps.ctx.cwd,
       pluginAgents: this.deps.pluginAgents,

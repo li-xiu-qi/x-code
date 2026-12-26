@@ -44,7 +44,7 @@ describe('runTurn 的 REPL 嵌套工具门控', () => {
       hooks,
       allowedTools: new Set(['repl', 'read_file']),
     }));
-    expect(String(toolResult(messages).content)).toContain('step-code-community');
+    expect(String(toolResult(messages).content)).toContain('x-code');
     expect(names).toEqual(['repl', 'read_file']);
   });
 

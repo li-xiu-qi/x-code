@@ -401,7 +401,7 @@ export class ItemBlock implements Component {
    *   frozenText 开头（内容被替换而非追加）。
    *
    * 边界安全性：空行分隔不总等于顶层块边界，代码块内部也有空行。所以找边界时要先确认
-   * 该位置不在未闭合的 fence 内（fenceBeforeIsClosed）。
+   * 该位置不在未闭合的 fence 内。
    */
   private renderMarkdownStreaming(text: string, width: number, dim: boolean): string[] {
     const w = Math.max(1, width);
@@ -450,24 +450,23 @@ export class ItemBlock implements Component {
    * 安全性要求：该空行不在未闭合的代码块内。
    */
   private lastSafeBlockBoundary(text: string): number {
-    let idx = text.lastIndexOf("\n\n");
-    while (idx >= 0) {
-      const boundary = idx + 2;
-      if (boundary < text.length &&
-          text.slice(boundary, boundary + 2) !== "\n\n" &&
-          this.fenceBeforeIsClosed(text, idx)) {
-        return boundary;
-      }
-      idx = text.lastIndexOf("\n\n", idx - 1);
-    }
-    return -1;
-  }
+    const last = text.lastIndexOf("\n\n");
+    if (last < 0) return -1;
 
-  /** text 中 offset 之前的 ``` fence 是否全部闭合（偶数个 fence 行）。 */
-  private fenceBeforeIsClosed(text: string, offset: number): boolean {
-    const before = text.slice(0, offset);
-    const fences = before.split("\n").filter((l) => /^\s*```/.test(l)).length;
-    return fences % 2 === 0;
+    // 顺序维护 fence 行的奇偶性，避免未闭合代码块内每个空行都重新扫描整个前缀。
+    let inFence = false;
+    let boundary = -1;
+    let start = 0;
+    while (start <= last) {
+      const end = text.indexOf("\n", start);
+      if (/^\s*```/.test(text.slice(start, end))) inFence = !inFence;
+      const next = end + 2;
+      if (!inFence && text[end + 1] === "\n" && next < text.length && !text.startsWith("\n\n", next)) {
+        boundary = next;
+      }
+      start = end + 1;
+    }
+    return boundary;
   }
 
   /**

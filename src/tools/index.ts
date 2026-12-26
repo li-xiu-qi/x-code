@@ -147,6 +147,22 @@ export function coerceToolResult(value: unknown): ToolResult {
   return fail(`工具返回了非法结果（${typeof value}），已按错误处理。`);
 }
 
+// Cache only built-in schema conversions. Dynamic tools may be replaced between turns.
+// The cached object stays private so request-specific edits cannot affect a later turn.
+const builtInSchemas = new WeakMap<object, Anthropic.Tool.InputSchema>();
+
+function inputSchemaFor(tool: ToolDef<any>): Anthropic.Tool.InputSchema {
+  const schema = tool.schema;
+  const builtin = TOOL_MAP.get(tool.name) === tool;
+  const cached = builtin ? builtInSchemas.get(schema) : undefined;
+  if (cached) return structuredClone(cached);
+  const json = z.toJSONSchema(schema) as Record<string, unknown>;
+  delete json['$schema'];
+  const input = json as Anthropic.Tool.InputSchema;
+  if (builtin) builtInSchemas.set(schema, structuredClone(input));
+  return input;
+}
+
 /** 生成 Anthropic Messages API 的 tools 数组。传入 names 则只取白名单内的工具（供子 agent 收窄工具集）。 */
 export function toAnthropicTools(names?: readonly string[]): Anthropic.Tool[] {
   const set = names === undefined ? undefined : new Set(names);
@@ -157,12 +173,10 @@ export function toAnthropicTools(names?: readonly string[]): Anthropic.Tool[] {
     .filter((t) => !DISABLED_TOOLS.has(t.name)) // 过滤 config disabled_tools
     .filter((t) => set === undefined || set.has(t.name))
     .map((tool) => {
-      const jsonSchema = z.toJSONSchema(tool.schema) as Record<string, unknown>;
-      delete jsonSchema['$schema'];
       return {
         name: tool.name,
         description: tool.description,
-        input_schema: jsonSchema as Anthropic.Tool.InputSchema,
+        input_schema: inputSchemaFor(tool),
       };
     });
 }

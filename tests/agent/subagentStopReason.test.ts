@@ -84,7 +84,6 @@ describe('runner 映射 SubagentStopReason', () => {
   it('正常产出 → completed，isError false，无 diagnostic', async () => {
     const { provider } = makeFakeProvider([
       { textChunks: [], finalContent: [textBlock(LONG)] },
-      { textChunks: [], finalContent: [textBlock(LONG)] }, // 摘要短时补写轮兜底
     ]);
     const { run } = createSubagentRunner(makeDeps(provider));
     const r = await run({ subagentType: 'general', prompt: 'x', depth: 0 });

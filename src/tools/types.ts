@@ -16,6 +16,7 @@ export interface TodoItem {
 
 /** TODO store：独立存储，不占对话历史。 */
 export interface TodoStore {
+  persist?(items: TodoItem[]): void;
   items: TodoItem[];
 }
 

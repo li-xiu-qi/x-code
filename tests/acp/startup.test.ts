@@ -23,6 +23,7 @@ it('negotiates ACP and switches the model before connecting to a provider or slo
     },
   }));
   writeFileSync(join(configDir, 'config.toml'), [
+    'permission_mode = "yolo"',
     'provider = "openai"',
     'model = "first"',
     'base_url = "http://127.0.0.1:1/v1"',
@@ -31,13 +32,17 @@ it('negotiates ACP and switches the model before connecting to a provider or slo
     'model = "fixture-first"',
     '[models.second]',
     'model = "fixture-second"',
+    '[models.review]',
+    'model = "fixture-review"',
+    'acp_deep_shortcut = true',
+    'acp_efforts = []',
   ].join('\n'));
 
   const builtEntry = process.env.STEP_CODE_ACP_TEST_ENTRY;
   const entry = builtEntry ?? fileURLToPath(new URL('../../src/main.ts', import.meta.url));
   const loaderArgs = builtEntry ? [] : ['--import', import.meta.resolve('tsx')];
   const agent = spawn(process.execPath, [
-    '--max-old-space-size=4096', ...loaderArgs, entry, '--acp',
+    '--max-old-space-size=4096', ...loaderArgs, entry, '--acp', '--acp-manual', '--mode', 'writing',
   ], {
     cwd: workspace,
     env: {
@@ -51,6 +56,7 @@ it('negotiates ACP and switches the model before connecting to a provider or slo
       STEP_CODE_PROVIDER: undefined,
       STEP_CODE_BASE_URL: undefined,
       STEP_CODE_MODEL: undefined,
+      STEP_CODE_PROFILE: 'coding',
       STEP_CODE_ACP_SESSION_DIR: join(workspace, 'sessions'),
     },
     stdio: 'pipe',
@@ -81,17 +87,46 @@ it('negotiates ACP and switches the model before connecting to a provider or slo
 
   try {
     const init = await request('initialize', { protocolVersion: 1, clientCapabilities: {} });
+    expect(init.agentCapabilities._meta.xcodePermissionMode).toBe('manual');
+    expect(init.agentCapabilities._meta.xcodeDefaultWorkMode).toBe('writing');
     expect(init.protocolVersion).toBe(1);
     expect(init.agentCapabilities._meta.stepCodeModels).toEqual(expect.arrayContaining([
       expect.objectContaining({ id: 'fixture-first', isDefault: true }),
       expect.objectContaining({ id: 'fixture-second', isDefault: false }),
     ]));
-    const { sessionId } = await request('session/new', { cwd: workspace, mcpServers: [] });
+    const { sessionId, configOptions } = await request('session/new', { cwd: workspace, mcpServers: [] });
     expect(sessionId).toEqual(expect.any(String));
+    const mode = (currentValue: string) => expect.objectContaining({ id: 'work_mode', currentValue });
+    expect(configOptions).toContainEqual(mode('writing'));
+    const change = (value: string) => request('session/set_config_option', { sessionId, configId: 'work_mode', value });
+    await expect(change('invalid')).rejects.toThrow(/code or writing/);
+    expect((await change('code')).configOptions).toContainEqual(mode('code'));
+    const depth = expect.objectContaining({ id: 'work_depth', currentValue: 'high' });
+    await request('session/prompt', { sessionId, prompt: [{ type: 'text', text: 'X Code depth high' }] });
+    const restored = await request('session/resume', { sessionId, cwd: workspace, mcpServers: [] });
+    expect(restored.configOptions).toContainEqual(mode('code'));
+    const fork = await request('_step-code/session/fork', { sessionId, cwd: workspace });
+    expect(fork.configOptions).toContainEqual(mode('code'));
+    expect(restored.configOptions).toContainEqual(depth);
+    expect(fork.configOptions).toContainEqual(depth);
     const selected = await request('session/set_config_option', {
       sessionId, id: 'model', value: 'fixture-second',
     });
     expect(selected.configOptions).toContainEqual(expect.objectContaining({ id: 'model', currentValue: 'fixture-second' }));
+    const choose = (value: string) => request('session/set_config_option', { sessionId, configId: 'model', value });
+    await expect(choose(JSON.stringify(['wrong-channel', 'fixture-first']))).rejects.toThrow(/渠道/);
+    await expect(choose('removed-alias')).rejects.toThrow(/原模型/);
+    const deep = 'review--xcode-deep';
+    expect((await choose(deep)).configOptions).toContainEqual(depth);
+    await expect(request('session/set_config_option', { sessionId, configId: 'thought_level', value: 'high' }))
+      .rejects.toThrow(/unsupported reasoning effort/);
+    const resumed = await request('session/resume', { sessionId, cwd: workspace, mcpServers: [] });
+    expect(resumed.configOptions).toContainEqual(depth);
+    expect(resumed.configOptions).toContainEqual(expect.objectContaining({ id: 'model', currentValue: deep }));
+    await request('session/set_config_option', { sessionId, configId: 'work_depth', value: 'low' });
+    expect((await choose(deep)).configOptions).toContainEqual(expect.objectContaining({ id: 'work_depth', currentValue: 'low' }));
+    expect((await choose('review')).configOptions).toContainEqual(expect.objectContaining({ id: 'work_depth', currentValue: 'default' }));
+    await choose('fixture-second');
     await expect(request('session/prompt', {
       sessionId, prompt: [{ type: 'text', text: 'fixture prompt' }],
     })).rejects.toThrow(/API key/i);

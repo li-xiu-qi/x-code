@@ -229,29 +229,63 @@ describe('runner 消费 usage 事件（计费口径累计上抛）', () => {
     ]);
   });
 
-  it('摘要过短追加轮的消耗连续累计（同一闭包 tokensUsed）', async () => {
+  it.each([
+    ['只返回编号和时间', 'L73 08:00'],
+    ['仅输出 JSON', '{"ok":true}'],
+    ['Only return the numeric result.', '631'],
+    ['check; reply OK', 'OK'],
+  ])('短答任务保留首轮结果，不自动追问 %s', async (prompt, result) => {
+    const { provider, streamParams } = makeFakeProvider([{ textChunks: [], finalContent: [textBlock(result)] }]);
+    const { run } = createSubagentRunner(deps(provider));
+    const answer = await run({ subagentType: 'general', prompt, depth: 0 });
+    expect(answer).toMatchObject({ summary: result, isError: false });
+    expect(streamParams()).toHaveLength(1);
+  });
+
+  it.each([null, { level: 'high' as const }])('沿用父会话的推理配置 %j', async (thinking) => {
+    const { provider, streamParams } = makeFakeProvider([{ textChunks: [], finalContent: [textBlock('ok')] }]);
+    const { run } = createSubagentRunner({ ...deps(provider), thinking });
+    await run({ subagentType: 'general', prompt: 'check', depth: 0 });
+    expect(streamParams()[0]).toMatchObject({ thinking });
+  });
+
+  it('父会话切换渠道后，旧子任务的历史不会跟着转发', async () => {
+    const { provider, streamParams } = makeFakeProvider([{ textChunks: [], finalContent: [textBlock('ok')] }]);
+    const config = { model: 'parent', provider: 'openai', baseUrl: 'http://localhost/a', subagent: { maxConcurrent: 2 } };
+    const options = { ...deps(provider), config: config as any };
+    const request = { subagentType: 'general', prompt: 'check', depth: 0 };
+    const first = await createSubagentRunner(options).run(request);
+    expect(first.sessionId).toBeTruthy();
+    config.baseUrl = 'http://localhost/b';
+    const { run } = createSubagentRunner(options);
+    for (const key of ['resume', 'fork']) {
+      const result = await run({ ...request, [key]: first.sessionId });
+      expect(result.summary).toContain('渠道已变更');
+    }
+    expect(streamParams()).toHaveLength(1);
+  });
+
+  it('子任务别名失效时不向父渠道发送任务', async () => {
+    const { provider, streamParams } = makeFakeProvider([]);
+    const { run } = createSubagentRunner({ ...deps(provider), config: { model: 'parent' } as any });
+    const result = await run({ subagentType: 'general', prompt: 'check', model: 'removed', depth: 0 });
+    expect(result.isError).toBe(true);
+    expect(streamParams()).toHaveLength(0);
+  });
+
+  it('普通问题收到短答即结束，覆盖模型也不改写答案或虚增计费', async () => {
     const events: SubagentProgressEvent[] = [];
-    const { provider } = makeFakeProvider([
-      {
-        textChunks: [],
-        finalContent: [textBlock('短')], // <200 字，触发追加轮
-        usage: { input_tokens: 50, output_tokens: 5 } as Anthropic.Usage,
-      },
-      {
-        textChunks: [],
-        finalContent: [textBlock(LONG)],
-        usage: { input_tokens: 80, output_tokens: 30 } as Anthropic.Usage,
-      },
-    ]);
+    const { provider, streamParams } = makeFakeProvider([{
+      textChunks: [],
+      finalContent: [textBlock('  L73\n')],
+      usage: { input_tokens: 50, output_tokens: 5 } as Anthropic.Usage,
+    }]);
     const { run } = createSubagentRunner(deps(provider, (_id, e) => events.push(e)));
-    const r = await run({ subagentType: 'general', prompt: '干活', depth: 0 });
-    expect(r.isError).toBe(false);
-    expect(r.summary).toBe(LONG);
-    // 追加轮（55 + 110 = 165）接着首轮累计，不重置
-    expect(events.filter((e) => e.kind === 'usage')).toEqual([
-      expect.objectContaining({ kind: 'usage', tokens: 55 }),
-      expect.objectContaining({ kind: 'usage', tokens: 165 }),
-    ]);
+    const r = await run({ subagentType: 'general', prompt: '变更单编号是什么？', depth: 0, model: 'fixture' });
+    expect(r).toMatchObject({ isError: false, summary: '  L73\n' });
+    expect(streamParams()).toHaveLength(1);
+    expect(events.filter(e => e.kind === 'usage')).toEqual([expect.objectContaining({ tokens: 55 })]);
+    expect(events.at(-1)).toMatchObject({ kind: 'end', summary: r.summary });
   });
 
   it('压缩后的估算 usage（无 billedDelta）不计入累计', async () => {

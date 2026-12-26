@@ -84,7 +84,7 @@ describe('ACP server', () => {
     const r = res.result;
     expect(r.protocolVersion).toBe(1);
     // 旧实现误用 serverInfo；官方字段是 agentInfo。
-    expect(r.agentInfo).toMatchObject({ name: 'step-code', title: 'Step Code' });
+    expect(r.agentInfo).toMatchObject({ name: 'xcode', title: 'X Code' });
     expect(r.agentCapabilities).toBeDefined();
     expect(r.agentCapabilities.sessionCapabilities).toMatchObject({ close: {} });
     // 未注入 store 时不声明 list/resume（客户端会据此调用并失败）。
@@ -128,6 +128,9 @@ describe('ACP server', () => {
     } as StepCodeConfig;
     expect(acpThinkingEfforts(config)).toEqual({ supportedEfforts: ['low', 'medium', 'high'], defaultEffort: 'none' });
     expect(acpThinkingEfforts({ ...config, model: 'unverified' }).supportedEfforts).toEqual([]);
+    expect(acpThinkingEfforts({ ...config, acpEfforts: ['low', 'high'] }).supportedEfforts).toEqual(['low', 'high']);
+    expect(acpThinkingEfforts({ ...config, acpEfforts: [] }).supportedEfforts).toEqual([]);
+    expect(acpThinkingEfforts({ ...config, model: 'unverified', acpEfforts: ['high'] }).supportedEfforts).toEqual([]);
     expect(acpThinkingEfforts({ ...config, baseUrl: 'https://example.com/v1' }).supportedEfforts).toEqual([]);
     const h = startHarness(undefined, undefined, config);
     harnesses.push(h);

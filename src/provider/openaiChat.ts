@@ -8,7 +8,7 @@ import {
   parseSseStream,
   toolsToOpenAi,
 } from './openaiCommon.js';
-import { stepEffortParam } from './step/stepCommon.js';
+import { isStepEndpoint, stepEffortParam, stepSourceHeaders } from './step/stepCommon.js';
 import type { ChatProvider, ThinkingParam } from './types.js';
 
 /** {@link OpenAiChatProvider} 构造参数。 */
@@ -108,6 +108,9 @@ export class OpenAiChatProvider implements ChatProvider {
       Object.assign(body, stepEffortParam('chat', thinking.level));
     }
 
+    // Keep the nested completion workaround on Step endpoints and routed Step models.
+    // A prefix shared by two arbitrary chunk IDs is not evidence of hidden text.
+    const nestedCompletions = isStepEndpoint(this.baseUrl) || /(?:^|\/)step-\d/i.test(model);
     const accumulator = new OpenAiChatAccumulator();
     const fetchImpl = this.fetchImpl;
     const url = `${this.baseUrl}/chat/completions`;
@@ -115,7 +118,7 @@ export class OpenAiChatProvider implements ChatProvider {
       'content-type': 'application/json',
       // 自报家门：诚实标识客户端与版本（不伪装任何官方客户端），便于上游识别与归因。
       'user-agent': `step-code/${VERSION}`,
-      'x-atg-source': 'step-code',
+      ...stepSourceHeaders(this.baseUrl),
     };
     // 匿名渠道（免鉴权端点，如限免活动的匿名网关）不发 Authorization 头——
     // 带空值或占位 token 反而可能被上游判为无效 token 而 401，不带头才是匿名语义。
@@ -126,16 +129,14 @@ export class OpenAiChatProvider implements ChatProvider {
       // 本地 AbortController 汇流两个中止源：用户 Esc（params.signal）与流空闲看门狗。
       // 看门狗触发时必须 abort fetch——Response 持有的 socket/TLS 缓冲在 V8 堆外，不取消是堆外泄漏。
       const controller = new AbortController();
-      const parentSignal = params.signal;
-      if (parentSignal !== undefined) {
-        if (parentSignal.aborted) controller.abort(parentSignal.reason);
-        else parentSignal.addEventListener('abort', () => controller.abort(parentSignal.reason), { once: true });
-      }
+      // A tool loop shares the parent signal across requests. Avoid retaining one
+      // abort listener per finished request until the entire turn is cancelled.
+      const signal = params.signal ? AbortSignal.any([params.signal, controller.signal]) : controller.signal;
       const res = await fetchImpl(url, {
         method: 'POST',
         headers,
         body: JSON.stringify(body),
-        signal: controller.signal,
+        signal,
       });
       if (!res.ok) {
         const text = await res.text().catch(() => '');
@@ -156,7 +157,7 @@ export class OpenAiChatProvider implements ChatProvider {
       // 若上游未来出现「外层多帧」或「外层带 tool_calls」的形态，需重新评估本策略。
       let pendingFirst: OpenAiStreamChunk | undefined;
       let outerId: string | undefined;
-      let decided = false;
+      let decided = !nestedCompletions;
 
       /** 把一个 chunk 计入正文并产出流式事件（主 completion 路径）。 */
       // 工具调用块的合成流事件状态：OpenAI 协议没有 content_block 概念，tool_calls 按
@@ -234,6 +235,13 @@ export class OpenAiChatProvider implements ChatProvider {
           const id = chunk.id;
           if (pendingFirst === undefined) {
             // 第一帧：暂不处理，等下一帧的 id 才能判断它是外层还是主段。
+            // Never discard tool call fragments or delay a non-text frame.
+            const first = chunk.choices?.[0];
+            if (!id || !first?.delta?.content || first.delta.tool_calls?.length || first.finish_reason != null) {
+              decided = true;
+              yield* emitAsMain(chunk);
+              continue;
+            }
             pendingFirst = chunk;
             outerId = id;
             continue;

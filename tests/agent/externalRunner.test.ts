@@ -3,11 +3,57 @@ import { chmod, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { runExternalAgent } from '../../src/agent/subagent/externalRunner.js';
+import { EXTERNAL_AGENTS, externalEnv, runExternalAgent } from '../../src/agent/subagent/externalRunner.js';
+
+it('drops host credentials, IPC tokens and runtime preloads', () => {
+  const env = externalEnv({ STEP_CODE_API_KEY: 'private', NODE_OPTIONS: '--require bad', IPC_TOKEN: 'secret', LANG: 'C' });
+  expect(env.LANG).toBe('C');
+  expect(env.STEP_CODE_API_KEY).toBeUndefined();
+  expect(env.NODE_OPTIONS).toBeUndefined();
+  expect(env.IPC_TOKEN).toBeUndefined();
+});
+
+it('preserves existing AGY proxy settings without leaking credentials to children', () => {
+  const network = { HTTP_PROXY: 'http://127.0.0.1:8000', HTTPS_PROXY: 'http://localhost:8000', NO_PROXY: 'localhost,10.0.0.0/8' };
+  expect(externalEnv(network, 'agy-acp')).toMatchObject(network);
+  expect(externalEnv(network, 'codex').HTTPS_PROXY).toBeUndefined();
+  for (const url of ['http://user:pass@localhost', 'http://localhost/?token=secret', 'invalid']) {
+    expect(() => externalEnv({ ...network, HTTPS_PROXY: url }, 'agy-acp')).toThrow('AGY');
+  }
+});
+
+it('rejects cancelled tasks before starting any driver', async () => {
+  for (const config of Object.values(EXTERNAL_AGENTS)) {
+    const result = await runExternalAgent(config, 'test', process.cwd(), AbortSignal.abort());
+    expect(result).toMatchObject({ isError: true, summary: '任务已取消。' });
+  }
+});
+
+it.each(['cancel', 'timeout'])('reaps a running child on %s', { timeout: 15000 }, async (mode) => {
+  const dir = await mkdtemp(join(tmpdir(), 'external-stop-'));
+  dirs.push(dir);
+  const controller = new AbortController();
+  const work = runExternalAgent({
+    command: process.execPath, driver: 'claude-stream-json', promptVia: 'stdin',
+    args: ['-e', "require('node:fs').writeFileSync('pid', String(process.pid)); setTimeout(() => {}, 9000)"],
+    timeoutMs: mode === 'timeout' ? 2000 : 7000, disposeGraceMs: 100,
+  }, 'fixture', dir, controller.signal);
+  let pid = 0;
+  for (let i = 0; i < 80 && !pid; i++) {
+    await new Promise((resolve) => setTimeout(resolve, 25));
+    pid = Number(await readFile(join(dir, 'pid'), 'utf8').catch(() => ''));
+  }
+  if (mode === 'cancel') controller.abort();
+  const result = await work;
+  expect(pid).toBeGreaterThan(0);
+  expect(result.isError).toBe(true);
+  expect(result.summary).toContain(mode === 'timeout' ? '超时' : '取消');
+  expect(() => process.kill(pid, 0)).toThrow();
+});
 
 const dirs: string[] = [];
 afterEach(async () => {
-  await Promise.all(dirs.splice(0).map((dir) => rm(dir, { recursive: true, force: true })));
+  await Promise.all(dirs.splice(0).map((dir) => rm(dir, { recursive: true, force: true, maxRetries: 6, retryDelay: 100 })));
 });
 
 describe('外部 Codex 真实进程收束', () => {
