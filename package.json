@@ -71,7 +71,7 @@
     "linkedom": "^0.18.13",
     "quickjs-emscripten": "^0.32.0",
     "smol-toml": "^1.7.0",
-    "undici": "^8.9.0",
+    "undici": "^8.12.2",
     "yaml": "^2.9.0",
     "zod": "^4.4.3"
   },
