@@ -34,7 +34,7 @@ function renderRoleLine(role: SubagentRole, compact: boolean): string {
  * 拼可派生的子 agent 角色清单（含内置 general / explore）。
  *
  * 走 system prompt 追加而非 spawn_agent 的静态 description：角色来自运行时扫描 markdown，
- * 塞进工具描述会让每次 `.step-code/agents/` 变动都 bust 整个 tools block 的 prompt cache。
+ * 塞进工具描述会让每次 `.x-code/agents/` 变动都 bust 整个 tools block 的 prompt cache。
  * 预算三级降级同 skillListing：全量 → 压缩描述 → 按预算截断并注明省略条数。
  */
 export function subagentListing(
@@ -67,7 +67,7 @@ export function subagentListing(
     used += lineLen;
   }
   let out = SUBAGENT_LISTING_HEADER + kept.join('\n');
-  if (omitted > 0) out += `\n（另有 ${omitted} 个角色省略，详见 .step-code/agents/ 目录，用 list_dir + read_file 按需查看）`;
+  if (omitted > 0) out += `\n（另有 ${omitted} 个角色省略，详见 .x-code/agents/ 目录，用 list_dir + read_file 按需查看）`;
   return out;
 }
 

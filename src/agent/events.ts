@@ -63,7 +63,7 @@ export type AgentEvent =
    * 子 agent 运行器据此产出结构化的终态（见 subagent/types.ts 的 SubagentStopReason）。
    */
   | { type: 'turn_done'; stopReason?: string }
-  | { type: 'notice'; message: string }
+  | { type: 'notice'; message: string; compaction?: boolean }
   /**
    * 一次模型响应的起点（runTurn 一次迭代）。UI 据此记录转录区块数作为「本次尝试」边界，
    * 供 PreOutput 拦截时精确撤回本次尝试的全部产出（thinking + 正文，而非仅正文）。

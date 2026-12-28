@@ -25,7 +25,7 @@ let ctx: { cwd: string };
 describe('grep 文件数上限边界', () => {
   beforeEach(() => {
     readFileCalls = 0;
-    dir = mkdtempSync(join(tmpdir(), 'stepcode-grep-boundary-'));
+    dir = mkdtempSync(join(tmpdir(), 'xcode-grep-boundary-'));
     ctx = { cwd: dir };
   });
 

@@ -18,7 +18,7 @@ export class InputHistoryStore {
   private entriesArr: string[] = [];
 
   constructor(cwd: string, baseDir?: string) {
-    const base = baseDir ?? join(homedir(), '.step-code', 'input-history');
+    const base = baseDir ?? join(homedir(), '.x-code', 'input-history');
     this.file = join(base, `${workdirKey(cwd)}.jsonl`);
   }
 

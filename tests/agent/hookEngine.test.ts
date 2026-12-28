@@ -37,7 +37,7 @@ function makeEngine(hooks: HookConfigEntry[]): { engine: HookEngine; notices: st
 }
 
 beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), 'stepcode-hook-engine-'));
+  dir = mkdtempSync(join(tmpdir(), 'xcode-hook-engine-'));
 });
 
 afterEach(() => {
@@ -207,7 +207,7 @@ describe('HookEngine 取消', () => {
 describe('HookEngine plugin 条目（cwd/env）', () => {
   it('条目携带 cwd/env：cwd 固定工作目录、env 注入环境变量（plugin hook 语义）', async () => {
     // 脚本用相对路径引用：只有 cwd 生效才找得到；stdout 回显注入的环境变量
-    writeScript('envprobe.js', `process.stdout.write(process.env.STEP_CODE_PLUGIN_ROOT ?? ''); process.exit(0);`);
+    writeScript('envprobe.js', `process.stdout.write(process.env.X_CODE_PLUGIN_ROOT ?? ''); process.exit(0);`);
     const engine = new HookEngine(
       [
         {
@@ -215,7 +215,7 @@ describe('HookEngine plugin 条目（cwd/env）', () => {
           command: `"${process.execPath}" envprobe.js`,
           timeout: 30,
           cwd: dir,
-          env: { STEP_CODE_PLUGIN_ROOT: dir },
+          env: { X_CODE_PLUGIN_ROOT: dir },
         },
       ],
       { sessionId: 'sess-1', cwd: join(dir, 'nonexistent-cwd') },

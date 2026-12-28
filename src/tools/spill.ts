@@ -20,9 +20,9 @@ import { getToolOutputDirs } from './toolOutputDir.js';
  *
  * ## 落盘位置
  *
- * 默认放在 `~/.step-code/projects/<cwd-hash>/spill/`，不在内容目录里留下大文件。
- * 已有 `.step-code/tool-output/` 或 `.step-code/spill/` 的项目视为显式选择项目内存储，
- * `STEP_CODE_TOOL_OUTPUT_DIR` 可统一覆盖两类产物的父目录。会话仍各自放在 spill 下的
+ * 默认放在 `~/.x-code/projects/<cwd-hash>/spill/`，不在内容目录里留下大文件。
+ * 已有 `.x-code/tool-output/` 或 `.x-code/spill/` 的项目视为显式选择项目内存储，
+ * `X_CODE_TOOL_OUTPUT_DIR` 可统一覆盖两类产物的父目录。会话仍各自放在 spill 下的
  * `session-*` 子目录中；`grep` 允许检索这两个受控工具输出目录，以保持取回指引可用。
  *
  * 落盘尽力而为：目录不可写等失败时降级为「不溢出」（调用方保留原有内联行为），

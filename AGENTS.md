@@ -1,4 +1,4 @@
-# Step Code
+# X Code
 
 > 终端编码 agent CLI · 由阶跃星辰 Step 系列模型驱动 · 前端 pi-tui 差分渲染。
 > 在本仓做开发的 AI 代理，动手前先读本文件。
@@ -12,7 +12,7 @@
 - **CLI 解析**：commander；**配置**：TOML（smol-toml）；**校验**：zod 4
 - **构建**：`pnpm build`（tsc → `dist/`）；**开发**：`pnpm dev`（tsx）；**类型检查**：`pnpm typecheck`（tsc 严格模式）；**测试**：`pnpm test`（vitest）
 
-核心分层：`config` → `provider` → `tools` → `agent`（循环）→ `tui-pi` / `chat` → 入口层。架构真相、分层依赖方向与五条铁律见 skill `step-code-architecture`，改动模块结构前先读它。
+核心分层：`config` → `provider` → `tools` → `agent`（循环）→ `tui-pi` / `chat` → 入口层。架构真相、分层依赖方向与五条铁律见 skill `x-code-architecture`，改动模块结构前先读它。
 
 ## 目录结构
 
@@ -23,7 +23,7 @@ src/
 ├── cli-app.ts            # 完整应用装配：全部 import + 模块初始化 + 各模式分发（-p / -r / sessions / --acp / 交互）
 ├── i18n.ts               # 中英文案表（zh + en 两张，改文案两边同步）
 ├── version.ts            # 版本号单一来源（与 package.json 对齐，有测试断言）
-├── config/               # env / .env / ~/.step-code/config.toml；协议预设、渠道与模型别名解析
+├── config/               # env / .env / ~/.x-code/config.toml；协议预设、渠道与模型别名解析
 ├── provider/
 │   ├── step/             # 阶跃专属适配（stepCommon 档位折算与 effort 形态 / stepMessages 通道）
 │   ├── anthropicMessages.ts / openaiChat.ts / openaiResponses.ts  # 三协议 provider
@@ -93,7 +93,7 @@ tests/                    # vitest 单元 + 集成测试
 - **`/v1` 带不带配错会 404**；模型与协议不是自由组合，配错时服务端返回 400/404 并指明应改用的接口，客户端不做前置校验（服务端报错永远比硬编码快照新）。职责是**不吞掉这两条报错消息**（`tests/provider/openaiChat.test.ts` 有护栏）。
 - provider 统一产出 Anthropic 形状的事件流与 `finalMessage()`，OpenAI 协议在 provider 内部翻译，消费方（runTurn/loop/compaction/TUI）零感知。
 - 多模态：支持 base64 图片理解（`image/png`|`jpeg`|`gif`|`webp`），不支持音视频；交互界面 Alt+V 从剪贴板粘贴图片。
-- API key 优先级：`STEP_CODE_API_KEY` > 配置文件 `api_key`（anthropic/openai 协议另认 `ANTHROPIC_API_KEY`/`OPENAI_API_KEY`）；`STEP_CODE_PROVIDER`/`BASE_URL`/`MODEL` 环境变量可覆盖。多渠道多模型经 `[providers.<id>]` + `[models.<别名>]` 配置。
+- API key 优先级：`X_CODE_API_KEY` > 配置文件 `api_key`（anthropic/openai 协议另认 `ANTHROPIC_API_KEY`/`OPENAI_API_KEY`）；`X_CODE_PROVIDER`/`BASE_URL`/`MODEL` 环境变量可覆盖。多渠道多模型经 `[providers.<id>]` + `[models.<别名>]` 配置。
 
 > **静默接受不等于生效**：渠道对未知参数通常返回 200 但忽略，「发了不报错」不能作为参数生效的证据。涉及思考档位、思考预算这类「不报错的 bug」，必须用会引发长推理的任务做并发配对实测验证；简单任务各档无差异，会得出假阴性。
 
@@ -111,7 +111,7 @@ tests/                    # vitest 单元 + 集成测试
 - 每次改完跑 `pnpm typecheck` 与 `pnpm test`；改完入口相关文件先 `pnpm build` 重建 `dist/`（本机 `x-code` 命令直接用 dist）。
 - 新增工具：在 `src/tools/` 下单文件（zod schema + execute，返回 `ok()`/`fail()`），注册进 `src/tools/index.ts` 的 `ALL_TOOLS`。工具报错返回 `fail()` 不抛异常，循环会回灌给模型自纠。
 - 权限判定改 `agent/permission/mode.ts`；斜杠命令改 `chat/commands.ts` 的 `SLASH_COMMANDS` 注册表；横切逻辑走 `agent/hooks.ts` 的 `LoopHooks` 缝，不要塞进 `runTurn` 核心。
-- 子 agent：角色定义在 `agent/subagent/registry.ts`（内置）或 `.step-code/agents/*.md`（frontmatter：description/tools/model/maxSteps + 正文即 system prompt）。递归防护双保险：子 agent 工具集永不含 spawn_agent + `ToolContext.depth` 上限。限制走配置的 `[subagent]` 段（`max_depth`/`max_steps`/`max_concurrent`，「可配 + 默认 + clamp」，见 `config.ts` 的 `resolveSubagentLimits`）。
+- 子 agent：角色定义在 `agent/subagent/registry.ts`（内置）或 `.x-code/agents/*.md`（frontmatter：description/tools/model/maxSteps + 正文即 system prompt）。递归防护双保险：子 agent 工具集永不含 spawn_agent + `ToolContext.depth` 上限。限制走配置的 `[subagent]` 段（`max_depth`/`max_steps`/`max_concurrent`，「可配 + 默认 + clamp」，见 `config.ts` 的 `resolveSubagentLimits`）。
 - 跨平台优先：文件操作用 `node:fs` 原生 API 而非 shell；bash 工具在 Windows 下已封装 Git Bash 探测。
 - **跨平台路径拼接**：处理 Windows 风格路径时（含仅在 `process.platform === 'win32'` 分支内、以及 mock 成 `'win32'` 的单测），必须显式用 `path.win32`（或 `path.posix`），禁止默认 `path.join`。默认 join 在 POSIX 机器上把反斜杠当普通字符，会拼出混合分隔符导致路径匹配失败。
 - pnpm 配置改动写 `pnpm-workspace.yaml`（pnpm 10+ 不再读 package.json 的 `pnpm` 字段）。
@@ -130,7 +130,7 @@ tests/                    # vitest 单元 + 集成测试
 
 **禁止**给它加任何静态 `import`，禁止把 `NODE_ENV` 赋值挪到动态 import 之后。ES 模块的静态 import 一律在模块体之前求值，赋值写在 cli 里就已经晚了。反过来，`cli.ts` / `cli-app.ts` 里也不要设置 `NODE_ENV`、不要 import 任何设置它的模块当「兜底」，那会制造设置点不一致。`src/env.ts` 已删除，不得重建。
 
-堆 re-exec 用 `STEP_CODE_HEAP_REEXEC` 标记防递归，转发原有 `process.execArgv`（`--inspect` / `--enable-source-maps` 等不静默失效）；re-exec 后堆仍不足时告警一次并继续，不无限重试。
+堆 re-exec 用 `X_CODE_HEAP_REEXEC` 标记防递归，转发原有 `process.execArgv`（`--inspect` / `--enable-source-maps` 等不静默失效）；re-exec 后堆仍不足时告警一次并继续，不无限重试。
 
 改动入口相关文件后必须过这两条（`pnpm test` 已包含）：
 
@@ -159,6 +159,6 @@ tests/                    # vitest 单元 + 集成测试
 
 ## 当前能力边界
 
-已实现：工具循环 + 错误回灌、权限系统（manual/auto/yolo + 审批）、计划模式（`/plan`）、Esc 中断、指数退避重试（`Retry-After` 优先 + 并行子 agent 429 重排队）、prompt cache 注入、会话持久化（`--continue`/`--session`/`--resume`/`--fork`）、上下文压缩（micro/full 两级 + `/compact`）、斜杠命令与补全、`--output-format stream-json`、联网搜索、markdown 终端渲染、图片粘贴（Alt+V）、thinking 过程呈现、子 agent（内置 + `.step-code/agents/*.md` 自定义）、并行工具执行、动态工作流（模型写 JS 编排子 agent）、任务清单、自主目标（轮次 + token 双预算）、后台任务、定时任务、技能懒加载、插件（skills + mcpServers + hooks + 命令）、用户可配置 hooks（5 事件）、外部工具懒加载（MCP stdio）、ACP 服务端（`--acp`）、多协议 provider 与多渠道多模型、国际化（中/英）、启动期配置自检（语法错误 fail-fast + 语义警告 + 别名引用检查，与 `step doctor config` 共用规则）。
+已实现：工具循环 + 错误回灌、权限系统（manual/auto/yolo + 审批）、计划模式（`/plan`）、Esc 中断、指数退避重试（`Retry-After` 优先 + 并行子 agent 429 重排队）、prompt cache 注入、会话持久化（`--continue`/`--session`/`--resume`/`--fork`）、上下文压缩（micro/full 两级 + `/compact`）、斜杠命令与补全、`--output-format stream-json`、联网搜索、markdown 终端渲染、图片粘贴（Alt+V）、thinking 过程呈现、子 agent（内置 + `.x-code/agents/*.md` 自定义）、并行工具执行、动态工作流（模型写 JS 编排子 agent）、任务清单、自主目标（轮次 + token 双预算）、后台任务、定时任务、技能懒加载、插件（skills + mcpServers + hooks + 命令）、用户可配置 hooks（5 事件）、外部工具懒加载（MCP stdio）、ACP 服务端（`--acp`）、多协议 provider 与多渠道多模型、国际化（中/英）、启动期配置自检（语法错误 fail-fast + 语义警告 + 别名引用检查，与 `x-code doctor config` 共用规则）。
 
 未完成 / 后续：MCP 的 http/sse transport 与 OAuth（当前仅 stdio）、流式工具调用参数逐显、长历史渲染的进一步性能优化。

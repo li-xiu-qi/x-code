@@ -16,7 +16,7 @@ import { editFileTool } from '../../src/tools/edit.js';
 let dir: string;
 
 beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), 'stepcode-guard-'));
+  dir = mkdtempSync(join(tmpdir(), 'xcode-guard-'));
 });
 
 afterEach(() => {

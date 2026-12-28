@@ -1,7 +1,7 @@
 import { PassThrough } from 'node:stream';
 import { afterEach, describe, expect, it } from 'vitest';
 import { acpThinkingEfforts, startAcpServer } from '../../src/acp/server.js';
-import type { StepCodeConfig } from '../../src/config/config.js';
+import type { XCodeConfig } from '../../src/config/config.js';
 import { SessionStore } from '../../src/session/store.js';
 import { stored } from '../../src/agent/message.js';
 import type { WireEvent } from '../../src/agent/wirelog.js';
@@ -22,7 +22,7 @@ interface Harness {
   done: Promise<void>;
 }
 
-function startHarness(store?: SessionStore, runtime?: any, config = {} as StepCodeConfig): Harness {
+function startHarness(store?: SessionStore, runtime?: any, config = {} as XCodeConfig): Harness {
   const input = new PassThrough();
   const output = new PassThrough();
   const messages: any[] = [];
@@ -98,11 +98,11 @@ describe('ACP server', () => {
     const h = startHarness();
     harnesses.push(h);
     send(h, 1, 'rpc/initialize', { protocolVersion: 1 });
-    send(h, 2, 'stepCode/session/steer');
+    send(h, 2, 'xCode/session/steer');
     for (const id of [1, 2]) {
       expect((await waitFor<any>(h, (message) => message.id === id)).error.code).toBe(-32601);
     }
-    send(h, 3, '_step-code/session/steer');
+    send(h, 3, '_x-code/session/steer');
     expect((await waitFor<any>(h, (message) => message.id === 3)).error.code).toBe(-32602);
   });
 
@@ -125,7 +125,7 @@ describe('ACP server', () => {
   it('validates reasoning effort for the current model and resets it on model change', async () => {
     const config = {
       provider: 'openai', baseUrl: 'https://api.stepfun.com/v1', model: 'step-5-ga-alpha-b-261120',
-    } as StepCodeConfig;
+    } as XCodeConfig;
     expect(acpThinkingEfforts(config)).toEqual({ supportedEfforts: ['low', 'medium', 'high'], defaultEffort: 'none' });
     expect(acpThinkingEfforts({ ...config, model: 'unverified' }).supportedEfforts).toEqual([]);
     expect(acpThinkingEfforts({ ...config, acpEfforts: ['low', 'high'] }).supportedEfforts).toEqual(['low', 'high']);
@@ -208,7 +208,7 @@ describe('ACP server', () => {
     expect(caps.loadSession).toBe(true);
     expect(caps.promptCapabilities.embeddedContext).toBe(true);
     expect(caps.sessionCapabilities.delete).toBeDefined();
-    expect(caps._meta['step-code/fork']).toBe(true);
+    expect(caps._meta['x-code/fork']).toBe(true);
     expect(caps.mcpCapabilities).toMatchObject({ http: true, sse: true });
   });
 
@@ -272,7 +272,7 @@ describe('ACP server', () => {
 
       const h = startHarness(store);
       harnesses.push(h);
-      send(h, 1, '_step-code/session/fork', { cwd, sessionId: source.id });
+      send(h, 1, '_x-code/session/fork', { cwd, sessionId: source.id });
       const forked = await waitFor<any>(h, (m) => m.id === 1);
       expect(forked.error).toBeUndefined();
       const forkId = String(forked.result.sessionId);

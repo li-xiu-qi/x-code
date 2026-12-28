@@ -9,7 +9,7 @@ import { join } from 'node:path';
  * 数十万个小文件，既拖慢任何递归遍历（find/grep/索引/同步），也让按访问扫描的杀毒软件
  * 明显变重。清理按「会话」为单位整包删除，不碰 `_` 开头的缓存与全局基础设施目录。
  *
- * 保留期取值：默认 14 天；`STEP_CODE_SESSION_RETENTION_DAYS` 可覆盖，0 或负数表示关闭。
+ * 保留期取值：默认 14 天；`X_CODE_SESSION_RETENTION_DAYS` 可覆盖，0 或负数表示关闭。
  */
 
 /** 保留期默认天数。 */
@@ -41,7 +41,7 @@ export interface PruneOptions {
 
 /** 从环境变量读取保留天数；未设置或非法时用默认值。 */
 export function retentionDaysFromEnv(env: NodeJS.ProcessEnv = process.env): number {
-  const raw = env.STEP_CODE_SESSION_RETENTION_DAYS;
+  const raw = env.X_CODE_SESSION_RETENTION_DAYS;
   if (raw === undefined || raw.trim() === '') return DEFAULT_RETENTION_DAYS;
   const n = Number(raw);
   // 0 明确表示关闭；负数与非法值回退默认。

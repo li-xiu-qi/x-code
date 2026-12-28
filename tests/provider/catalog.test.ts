@@ -103,7 +103,7 @@ describe('parseCatalog', () => {
 describe('fetchCatalog', () => {
   let dir: string;
   beforeEach(() => {
-    dir = mkdtempSync(join(tmpdir(), 'stepcode-catalog-'));
+    dir = mkdtempSync(join(tmpdir(), 'xcode-catalog-'));
   });
   afterEach(() => {
     rmSync(dir, { recursive: true, force: true });

@@ -6,7 +6,7 @@ import { skillListingForConfig } from '../skill/routing.js';
 import { McpManager, mcpInputSchemaToZod, type McpServerConfig } from '../mcp/manager.js';
 import type { DeferredTool } from '../agent/toolSearch.js';
 import type { ToolSearchRegistry } from '../tools/toolSearch.js';
-import type { StepCodeConfig } from '../config/config.js';
+import type { XCodeConfig } from '../config/config.js';
 import { registerDynamicTool } from '../tools/index.js';
 
 /**
@@ -38,10 +38,10 @@ export interface AcpRuntime {
   close: () => Promise<void>;
 }
 
-/** 读 ~/.step-code/mcp.json 的 mcpServers 表（HOME 派生；读取失败不抛，返回空表）。 */
+/** 读 ~/.x-code/mcp.json 的 mcpServers 表（HOME 派生；读取失败不抛，返回空表）。 */
 function readMcpServerConfigs(): Record<string, McpServerConfig> {
   try {
-    const mcpPath = join(homedir(), '.step-code', 'mcp.json');
+    const mcpPath = join(homedir(), '.x-code', 'mcp.json');
     if (!existsSync(mcpPath)) return {};
     const parsed = JSON.parse(readFileSync(mcpPath, 'utf8')) as { mcpServers?: Record<string, McpServerConfig> };
     return parsed.mcpServers ?? {};
@@ -50,7 +50,7 @@ function readMcpServerConfigs(): Record<string, McpServerConfig> {
   }
 }
 
-export async function composeAcpRuntime(config: StepCodeConfig, cwd: string, includeSkillListing = true): Promise<AcpRuntime> {
+export async function composeAcpRuntime(config: XCodeConfig, cwd: string, includeSkillListing = true): Promise<AcpRuntime> {
   const skills = buildSkillRegistry(cwd, [], config.extraSkillDirs, config.disabledSkills);
   const skillSection = includeSkillListing ? skillListingForConfig(skills, config, cwd) : '';
 

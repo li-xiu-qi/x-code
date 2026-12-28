@@ -5,7 +5,7 @@ settings:
   excludeLinksFromLockfile: false
 
 patchedDependencies:
-  '@earendil-works/pi-tui@0.84.4': fb353dd46c115a9bc397f6487e931a697a38d61bfa25770acd40fd0b605fe3d2
+  '@earendil-works/pi-tui@0.84.4': 58a4c2e0bc33d813824dd000b433d3bc54c9b42a2cd46a8a6b4d6cd400fe4f67
 
 importers:
 
@@ -16,7 +16,7 @@ importers:
         version: 0.112.5(zod@4.6.7)
       '@earendil-works/pi-tui':
         specifier: 0.84.4
-        version: 0.84.4(patch_hash=fb353dd46c115a9bc397f6487e931a697a38d61bfa25770acd40fd0b605fe3d2)
+        version: 0.84.4(patch_hash=58a4c2e0bc33d813824dd000b433d3bc54c9b42a2cd46a8a6b4d6cd400fe4f67)
       '@modelcontextprotocol/sdk':
         specifier: ^1.32.3
         version: 1.32.3(supports-color@7.1.0)(zod@4.6.7)
@@ -1729,7 +1729,7 @@ snapshots:
 
   '@borewit/text-codec@0.2.2': {}
 
-  '@earendil-works/pi-tui@0.84.4(patch_hash=fb353dd46c115a9bc397f6487e931a697a38d61bfa25770acd40fd0b605fe3d2)':
+  '@earendil-works/pi-tui@0.84.4(patch_hash=58a4c2e0bc33d813824dd000b433d3bc54c9b42a2cd46a8a6b4d6cd400fe4f67)':
     dependencies:
       get-east-asian-width: 1.6.0
       marked: 18.0.5

@@ -12,7 +12,7 @@ const schema = z.object({
     .string()
     .optional()
     .describe(
-      '可选参数串，注入技能正文的占位符：$ARGUMENTS=整串、$0..$9=按空格分词的第 n 个、${STEP_SKILL_DIR}=技能目录路径。',
+      '可选参数串，注入技能正文的占位符：$ARGUMENTS=整串、$0..$9=按空格分词的第 n 个、${X_CODE_SKILL_DIR}=技能目录路径。',
     ),
 });
 
@@ -35,7 +35,7 @@ export const skillTool: ToolDef<z.infer<typeof schema>> = {
       return fail(
         `未知技能「${input.skill}」。注册表只含当前工作目录（cwd）已分发的 skill；名称可能未分发，也可能属于其他仓库。\n` +
           `下一步：先用 skill_search 按任务关键词确认是否存在；若命中未分发 Skill，用 read_file 读其 SKILL.md 绝对路径；` +
-          `若确认属于其他仓库，读该仓 .step-code/skills/${input.skill}/SKILL.md。不要在未确认前反复重试本工具。`,
+          `若确认属于其他仓库，读该仓 .x-code/skills/${input.skill}/SKILL.md。不要在未确认前反复重试本工具。`,
       );
     }
     const childNames = skillRouteChildrenForConfig({ skillRoutingMap: ctx.skillRoutingMap }, ctx.cwd, input.skill);

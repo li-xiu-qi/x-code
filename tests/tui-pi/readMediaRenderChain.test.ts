@@ -34,8 +34,8 @@ async function noisePng(width: number, height: number, name: string): Promise<st
 }
 
 beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), 'stepcode-chain-'));
-  sessionsDir = mkdtempSync(join(tmpdir(), 'stepcode-chain-sessions-'));
+  dir = mkdtempSync(join(tmpdir(), 'xcode-chain-'));
+  sessionsDir = mkdtempSync(join(tmpdir(), 'xcode-chain-sessions-'));
   ctx = { cwd: dir, capabilities: ['image_in'] };
 });
 
@@ -76,7 +76,7 @@ describe('read_media → UI 渲染链路', () => {
   });
 
   it('还原后的图进 tool 块渲染的是 sixel 缩略图而非降级行，且命中区域可取回', async () => {
-    vi.stubEnv('STEP_CODE_IMAGE_PROTOCOL', 'sixel');
+    vi.stubEnv('X_CODE_IMAGE_PROTOCOL', 'sixel');
     const name = await noisePng(300, 150, 'mid.png');
     const result = await executeTool('read_media', { path: name }, ctx);
     const delivered = result.images![0]!;

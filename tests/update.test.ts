@@ -10,7 +10,7 @@ import {
   normalizeReleaseVersion,
   readSuppressedVersion,
   resolvePlatformAssetName,
-  resolveStepExecutablePath,
+  resolveXCodeExecutablePath,
   runUpdateCommand,
   writeSuppressedVersion,
   UPDATE_STATE_FILE,
@@ -53,9 +53,9 @@ describe('compareReleaseVersions', () => {
 
 describe('resolvePlatformAssetName', () => {
   it('三平台资产名固定', () => {
-    expect(resolvePlatformAssetName('win32', 'x64')).toBe('step-code-win32-x64.exe');
-    expect(resolvePlatformAssetName('darwin', 'arm64')).toBe('step-code-darwin-arm64');
-    expect(resolvePlatformAssetName('linux', 'x64')).toBe('step-code-linux-x64');
+    expect(resolvePlatformAssetName('win32', 'x64')).toBe('x-code-win32-x64.exe');
+    expect(resolvePlatformAssetName('darwin', 'arm64')).toBe('x-code-darwin-arm64');
+    expect(resolvePlatformAssetName('linux', 'x64')).toBe('x-code-linux-x64');
   });
   it('不支持的平台返回 undefined', () => {
     expect(resolvePlatformAssetName('win32', 'arm64')).toBeUndefined();
@@ -63,11 +63,11 @@ describe('resolvePlatformAssetName', () => {
   });
 });
 
-describe('isSeaInstallation / resolveStepExecutablePath', () => {
+describe('isSeaInstallation / resolveXCodeExecutablePath', () => {
   it('x-code / xcode / step 可执行文件判定为 SEA', () => {
     expect(isSeaInstallation('C:/tools/x-code.exe')).toBe(true);
     expect(isSeaInstallation('/usr/local/bin/x-code')).toBe(true);
-    expect(isSeaInstallation('C:/tools/step.exe')).toBe(true);
+    expect(isSeaInstallation('C:/tools/x-code.exe')).toBe(true);
     expect(isSeaInstallation('/usr/local/bin/step')).toBe(true);
   });
   it('node / npm 形态不是 SEA', () => {
@@ -75,10 +75,10 @@ describe('isSeaInstallation / resolveStepExecutablePath', () => {
     expect(isSeaInstallation('/usr/bin/node')).toBe(false);
   });
   it('当前测试进程（node）解析不到 SEA 可执行路径', () => {
-    expect(resolveStepExecutablePath({})).toBeUndefined();
+    expect(resolveXCodeExecutablePath({})).toBeUndefined();
   });
-  it('STEPCODE_BINARY_PATH 覆盖生效', () => {
-    expect(resolveStepExecutablePath({ STEPCODE_BINARY_PATH: 'C:/tools/step.exe' })).toBe(resolve('C:/tools/step.exe'));
+  it('X_CODE_BINARY_PATH 覆盖生效', () => {
+    expect(resolveXCodeExecutablePath({ X_CODE_BINARY_PATH: 'C:/tools/x-code.exe' })).toBe(resolve('C:/tools/x-code.exe'));
   });
 });
 
@@ -113,16 +113,16 @@ describe('fetchLatestRelease', () => {
   it('解析 tag 与本平台资产（win32-x64 视角）', async () => {
     const fetchImpl = (async (): Promise<Response> =>
       fakeLatestRelease('v0.1.6', [
-        { name: 'step-code-win32-x64.exe', url: 'https://example.com/step-code-win32-x64.exe' },
-        { name: 'step-code-win32-x64.exe.sha256', url: 'https://example.com/step-code-win32-x64.exe.sha256' },
-        { name: 'step-code-darwin-arm64', url: 'https://example.com/step-code-darwin-arm64' },
+        { name: 'x-code-win32-x64.exe', url: 'https://example.com/x-code-win32-x64.exe' },
+        { name: 'x-code-win32-x64.exe.sha256', url: 'https://example.com/x-code-win32-x64.exe.sha256' },
+        { name: 'x-code-darwin-arm64', url: 'https://example.com/x-code-darwin-arm64' },
       ])) as typeof fetch;
     const release = await fetchLatestRelease({ fetchImpl });
     expect(release).not.toBeNull();
     expect(release!.version).toBe('v0.1.6');
     if (process.platform === 'win32' && process.arch === 'x64') {
-      expect(release!.binary?.name).toBe('step-code-win32-x64.exe');
-      expect(release!.checksum?.name).toBe('step-code-win32-x64.exe.sha256');
+      expect(release!.binary?.name).toBe('x-code-win32-x64.exe');
+      expect(release!.checksum?.name).toBe('x-code-win32-x64.exe.sha256');
     }
   });
   it('网络失败返回 null（fail-open）', async () => {
@@ -138,13 +138,13 @@ describe('fetchLatestRelease', () => {
 });
 
 describe('checkForUpdate', () => {
-  const exePath = process.platform === 'win32' ? 'C:/tools/step.exe' : '/usr/local/bin/step';
+  const exePath = process.platform === 'win32' ? 'C:/tools/x-code.exe' : '/usr/local/bin/step';
 
   it('SEA 形态且无新版 → up-to-date', async () => {
     const fetchImpl = (async (): Promise<Response> =>
       fakeLatestRelease('v0.0.1', [
-        { name: 'step-code-win32-x64.exe', url: 'x' },
-        { name: 'step-code-win32-x64.exe.sha256', url: 'y' },
+        { name: 'x-code-win32-x64.exe', url: 'x' },
+        { name: 'x-code-win32-x64.exe.sha256', url: 'y' },
       ])) as typeof fetch;
     const res = await checkForUpdate({ executablePath: exePath, fetchImpl });
     expect(res.status).toBe('up-to-date');
@@ -153,8 +153,8 @@ describe('checkForUpdate', () => {
   it('SEA 形态且远端更新 → available', async () => {
     const fetchImpl = (async (): Promise<Response> =>
       fakeLatestRelease('v9.9.9', [
-        { name: 'step-code-win32-x64.exe', url: 'x' },
-        { name: 'step-code-win32-x64.exe.sha256', url: 'y' },
+        { name: 'x-code-win32-x64.exe', url: 'x' },
+        { name: 'x-code-win32-x64.exe.sha256', url: 'y' },
       ])) as typeof fetch;
     const res = await checkForUpdate({ executablePath: exePath, fetchImpl });
     expect(res.status).toBe('available');
@@ -172,7 +172,7 @@ describe('checkForUpdate', () => {
     const res = await checkForUpdate({
       executablePath: exePath,
       fetchImpl,
-      env: { STEPCODE_DISABLE_UPDATE_CHECK: '1' },
+      env: { X_CODE_DISABLE_UPDATE_CHECK: '1' },
     });
     expect(res.status).toBe('disabled');
   });
@@ -183,7 +183,7 @@ describe('checkForUpdate', () => {
     const res = await checkForUpdate({
       executablePath: exePath,
       fetchImpl,
-      env: { STEPCODE_DISABLE_UPDATE_CHECK: '1' },
+      env: { X_CODE_DISABLE_UPDATE_CHECK: '1' },
       force: true,
     });
     expect(res.status).toBe('available');
@@ -197,13 +197,13 @@ describe('runUpdateCommand（不触网的安全分支）', () => {
   });
 
   it('禁用环境变量 → disabled', async () => {
-    const exePath = process.platform === 'win32' ? 'C:/tools/step.exe' : '/usr/local/bin/step';
-    const res = await runUpdateCommand({ executablePath: exePath, env: { STEPCODE_DISABLE_UPDATE_CHECK: '1' } });
+    const exePath = process.platform === 'win32' ? 'C:/tools/x-code.exe' : '/usr/local/bin/step';
+    const res = await runUpdateCommand({ executablePath: exePath, env: { X_CODE_DISABLE_UPDATE_CHECK: '1' } });
     expect(res.status).toBe('disabled');
   });
 
   it('远端无更新 → up-to-date', async () => {
-    const exePath = process.platform === 'win32' ? 'C:/tools/step.exe' : '/usr/local/bin/step';
+    const exePath = process.platform === 'win32' ? 'C:/tools/x-code.exe' : '/usr/local/bin/step';
     const fetchImpl = (async (): Promise<Response> =>
       fakeLatestRelease('v0.0.1', [])) as typeof fetch;
     const res = await runUpdateCommand({ executablePath: exePath, fetchImpl });

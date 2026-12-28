@@ -36,7 +36,7 @@ async function waitFor(cond: () => boolean, ms = 5000): Promise<void> {
 }
 
 beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), 'stepcode-hook-compose-'));
+  dir = mkdtempSync(join(tmpdir(), 'xcode-hook-compose-'));
 });
 
 afterEach(() => {

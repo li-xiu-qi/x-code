@@ -3,7 +3,7 @@
  *
  * 两条来源，按可靠性排序：
  *
- * 1. `__STEP_BUILD_INFO__`：单文件产物（bundle / SEA 可执行文件）在打包阶段由 esbuild define 固化
+ * 1. `__X_CODE_BUILD_INFO__`：单文件产物（bundle / SEA 可执行文件）在打包阶段由 esbuild define 固化
  *    进来的 JSON 字面量。SEA 内部读不到外部文件，只能走这条。
  * 2. `build-info.json`：tsc 产物旁边的 sidecar 文件，由 scripts/gen-build-info.mjs 在构建时写入。
  *
@@ -26,11 +26,11 @@ export interface BuildInfo {
 }
 
 // 由 esbuild define 注入；未注入时该标识不存在，靠 typeof 探测（typeof 对未声明标识不抛错）
-declare const __STEP_BUILD_INFO__: string | undefined;
+declare const __X_CODE_BUILD_INFO__: string | undefined;
 
 function fromDefine(): BuildInfo | null {
   try {
-    if (typeof __STEP_BUILD_INFO__ === 'string') return JSON.parse(__STEP_BUILD_INFO__) as BuildInfo;
+    if (typeof __X_CODE_BUILD_INFO__ === 'string') return JSON.parse(__X_CODE_BUILD_INFO__) as BuildInfo;
   } catch {
     // 注入内容坏了就当没有，不能让版本显示把进程搞崩
   }

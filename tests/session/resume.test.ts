@@ -12,7 +12,7 @@ const cwd = 'C:/some/project';
 const TS = '2026-08-01T00:00:00.000Z';
 
 beforeEach(() => {
-  base = mkdtempSync(join(tmpdir(), 'stepcode-resume-'));
+  base = mkdtempSync(join(tmpdir(), 'xcode-resume-'));
   store = new SessionStore(base);
 });
 

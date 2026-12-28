@@ -9,7 +9,7 @@
  *
  * 协议探测不猜终端支持什么，用两条硬证据：WT_SESSION 存在说明在 Windows Terminal
  * 里，再查 wt 版本 >= 1.22；版本查不到时按 WT_SESSION 存在处理（WT 自动更新默认
- * 开启，2024 年后版本都远超阈值），并用 STEP_CODE_IMAGE_PROTOCOL 环境变量留人工
+ * 开启，2024 年后版本都远超阈值），并用 X_CODE_IMAGE_PROTOCOL 环境变量留人工
  * 覆盖口（sixel / halfblock / off）。
  *
  * 解码走 decodeImage 按魔数分发：PNG（8 位深、RGB/RGBA、非交错）用内置解码器，
@@ -420,10 +420,10 @@ export function encodeSixel(
  *
  * WT_SESSION 存在即 Windows Terminal；wt 版本 >= 1.22 才有 sixel。版本查询失败
  * （alias 不在 PATH、输出格式变化）时按存在处理：WT 自动更新默认开启，2024 年后的
- * 版本都远高于阈值，宁可尝试也不退回字符画。STEP_CODE_IMAGE_PROTOCOL 可强制覆盖。
+ * 版本都远高于阈值，宁可尝试也不退回字符画。X_CODE_IMAGE_PROTOCOL 可强制覆盖。
  */
 export function detectImageProtocol(): 'sixel' | 'halfblock' {
-  const override = process.env.STEP_CODE_IMAGE_PROTOCOL;
+  const override = process.env.X_CODE_IMAGE_PROTOCOL;
   if (override === 'sixel' || override === 'halfblock' || override === 'off') return override === 'off' ? 'halfblock' : override;
   const session = process.env.WT_SESSION;
   if (session === undefined) return 'halfblock';

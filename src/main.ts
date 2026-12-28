@@ -40,7 +40,7 @@ process.env.NODE_ENV ??= 'production';
 //
 // **SEA 只认 NODE_OPTIONS（2026-10-28 实测，血泪教训）**：分发形态是 SEA 单文件 exe，
 // 它把 exe 之后的所有标志当应用参数，Node 启动期参数一个都不认。实测
-// `step.exe --max-old-space-size=64 --version` 的堆上限纹丝不动（仍 4192MB）、
+// `x-code.exe --max-old-space-size=64 --version` 的堆上限纹丝不动（仍 4192MB）、
 // 退出码 0、无任何报错——**完全静默失效**。而同一参数放进 NODE_OPTIONS 立刻生效
 // （8192 → 8240MB）。所以 re-exec 时堆参数与取证 flag 必须走 env，argv 里放一份
 // 不只是冗余，是「看着有、实际没有」，还会让 SEA 把后续 flag 一并当应用参数吞掉。
@@ -56,8 +56,8 @@ process.env.NODE_ENV ??= 'production';
 // 真泄漏；1/4 在 64GB 机器落 8192（与当天第一次修订的固定值一致），16GB 机器
 // 落 4096（贴着 Node 默认 4.3GB 下沿，跳过 re-exec 不折腾）。Node 24 x64 默认堆
 // 约 4.3GB，长会话高负载下不够用，撞限是 134 号死法（有 FATAL 文本与 report）。
-// STEP_CODE_MAX_HEAP_MB 显式覆盖一切。
-const HEAP_ENV_MB = Number(process.env.STEP_CODE_MAX_HEAP_MB);
+// X_CODE_MAX_HEAP_MB 显式覆盖一切。
+const HEAP_ENV_MB = Number(process.env.X_CODE_MAX_HEAP_MB);
 
 Promise.all([
   import('node:v8'),
@@ -77,7 +77,7 @@ Promise.all([
   // 通道。运行时 API 对两条路径（直跑 / re-exec）都生效；reportOnFatalError 覆盖
   // abort 类，heapsnapshot-near-heap-limit 靠 re-exec 参数覆盖（V8 在启动期读取，
   // 运行时 setFlagsFromString 装不上回调）。
-  // 落盘到 ~/.step-code 而不是 cwd：快照/报告动辄几百 MB，不能撒到用户的工作目录。
+  // 落盘到 ~/.x-code 而不是 cwd：快照/报告动辄几百 MB，不能撒到用户的工作目录。
   const diagDir = life.diagDir();
   try {
     process.report.reportOnFatalError = true;
@@ -96,10 +96,10 @@ Promise.all([
   // 遗传给孙进程（bash 工具里再跑 step 会误判「已 re-exec」而跳过堆保障，
   // 2026-10-12 冒烟测试实测中招）。清理必须先于堆充足的早退，否则成功重启动
   // 反而会把临时 NODE_OPTIONS 与标记留给应用及其子进程。
-  const isReexecChild = process.env.STEP_CODE_HEAP_REEXEC !== undefined;
-  delete process.env.STEP_CODE_HEAP_REEXEC;
-  const originalNodeOptions = process.env.STEP_CODE_HEAP_ORIGINAL_NODE_OPTIONS;
-  delete process.env.STEP_CODE_HEAP_ORIGINAL_NODE_OPTIONS;
+  const isReexecChild = process.env.X_CODE_HEAP_REEXEC !== undefined;
+  delete process.env.X_CODE_HEAP_REEXEC;
+  const originalNodeOptions = process.env.X_CODE_HEAP_ORIGINAL_NODE_OPTIONS;
+  delete process.env.X_CODE_HEAP_ORIGINAL_NODE_OPTIONS;
   // SEA 在启动期读取 NODE_OPTIONS；进入应用前恢复原值，后续工具进程不继承临时堆参数。
   if (isReexecChild) heap.restoreOriginalNodeOptions(originalNodeOptions);
   const currentHeapMB = v8.default.getHeapStatistics().heap_size_limit / 1024 / 1024;
@@ -124,7 +124,7 @@ Promise.all([
         (overridden
           ? '  原因：NODE_OPTIONS 已被外部设置且不含 --max-old-space-size，re-exec 的追加被忽略。\n'
           : '  原因：进程可能受容器 cgroup 或系统提交限制约束，V8 无法申请到目标堆。\n') +
-        `  处理：设 STEP_CODE_MAX_HEAP_MB=${Math.max(2048, Math.floor(currentHeapMB))} 让目标值与实际一致（消除警告）；\n` +
+        `  处理：设 X_CODE_MAX_HEAP_MB=${Math.max(2048, Math.floor(currentHeapMB))} 让目标值与实际一致（消除警告）；\n` +
         '        或解除上述限制后重启，保留更大的堆余量。',
     );
     loadCli();
@@ -161,11 +161,11 @@ Promise.all([
       '--heapsnapshot-near-heap-limit=1',
       `--diagnostic-dir=${diagDir}`,
     ]),
-    STEP_CODE_HEAP_REEXEC: '1',
-    STEP_CODE_HEAP_REEXEC_ARGS: reexecArgs,
+    X_CODE_HEAP_REEXEC: '1',
+    X_CODE_HEAP_REEXEC_ARGS: reexecArgs,
   };
   if (process.env.NODE_OPTIONS !== undefined) {
-    childEnv.STEP_CODE_HEAP_ORIGINAL_NODE_OPTIONS = process.env.NODE_OPTIONS;
+    childEnv.X_CODE_HEAP_ORIGINAL_NODE_OPTIONS = process.env.NODE_OPTIONS;
   }
   const child = cp.spawn(
     process.execPath,

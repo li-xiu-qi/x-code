@@ -20,7 +20,7 @@ const tempDirs: string[] = [];
 function makeWorkspace(port: number): { workspace: string; diagDir: string } {
   const workspace = mkdtempSync(join(tmpdir(), 'step-pipe-proc-'));
   tempDirs.push(workspace);
-  const configDir = join(workspace, '.step-code');
+  const configDir = join(workspace, '.x-code');
   const diagDir = join(workspace, 'diag');
   mkdirSync(configDir, { recursive: true });
   mkdirSync(diagDir, { recursive: true });
@@ -40,16 +40,16 @@ function childEnv(workspace: string, diagDir: string): NodeJS.ProcessEnv {
     ...process.env,
     HOME: workspace,
     USERPROFILE: workspace,
-    STEP_CODE_DIAG_DIR: diagDir,
-    STEP_CODE_ACP_SESSION_DIR: join(workspace, 'acp-sessions'),
-    STEP_CODE_MAX_HEAP_MB: '512',
-    STEPCODE_DISABLE_UPDATE_CHECK: '1',
-    STEP_CODE_API_KEY: 'fixture-key',
+    X_CODE_DIAG_DIR: diagDir,
+    X_CODE_ACP_SESSION_DIR: join(workspace, 'acp-sessions'),
+    X_CODE_MAX_HEAP_MB: '512',
+    X_CODE_DISABLE_UPDATE_CHECK: '1',
+    X_CODE_API_KEY: 'fixture-key',
     OPENAI_API_KEY: 'fixture-key',
     ANTHROPIC_API_KEY: undefined,
-    STEP_CODE_PROVIDER: undefined,
-    STEP_CODE_BASE_URL: undefined,
-    STEP_CODE_MODEL: undefined,
+    X_CODE_PROVIDER: undefined,
+    X_CODE_BASE_URL: undefined,
+    X_CODE_MODEL: undefined,
     HTTP_PROXY: '',
     HTTPS_PROXY: '',
     http_proxy: '',

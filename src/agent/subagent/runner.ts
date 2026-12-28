@@ -17,7 +17,7 @@ import { filterSkillRegistry, skillListing, type SkillRegistry } from '../../ski
 import { skillListingForConfig } from '../../skill/routing.js';
 import type { SessionData } from '../../session/store.js';
 import { routeId } from '../../config/modelRoute.js';
-import { supportsThinkingEffort, resolveModelEntry, type StepCodeConfig } from '../../config/config.js';
+import { supportsThinkingEffort, resolveModelEntry, type XCodeConfig } from '../../config/config.js';
 import { createProvider } from '../../provider/factory.js';
 import { buildAgentRegistry, mergePluginAgents, loadAgentFile, type PluginAgentSource } from './registry.js';
 import { closeDanglingToolUse } from '../wirelog.js';
@@ -134,7 +134,7 @@ export interface SubagentRunnerDeps {
    * （如主会话在 A 渠道、探索子 agent 走 B 渠道的轻量模型）。
    * 缺省（如单测直调）= 不做别名解析，`model` 按真实模型 id 走父 provider。
    */
-  config?: StepCodeConfig;
+  config?: XCodeConfig;
   thinking?: import('../../provider/types.js').ThinkingParam | null;
   /** 父 agent 的 hooks（子 agent 沿用，使其写操作走父的审批对话）。 */
   hooks: LoopHooks;
@@ -201,7 +201,7 @@ interface ResolvedBinding {
  * 组合根用它造 runSubagent 闭包。注册表按 cwd 构建一次。
  *
  * 返回 `{ run, refreshRegistry }`：refreshRegistry 重新读取磁盘上的 agent 模板，
- * 用于 `/agents reload` 热刷新，改完模板不用重启 step-code。
+ * 用于 `/agents reload` 热刷新，改完模板不用重启 x-code。
  */
 export function createSubagentRunner(deps: SubagentRunnerDeps): {
   run: RunSubagentFn;
@@ -397,13 +397,13 @@ export function createSubagentRunner(deps: SubagentRunnerDeps): {
     } else {
       // agentFile：直接从指定路径加载角色定义，绕过 registry
       if (req.agentFile !== undefined && req.agentFile !== '') {
-        // 路径安全边界：只接受 registry 根目录内的文件（<cwd>/.step-code/agents、
-        // ~/.step-code/agents、plugin agentDirs），拒绝逃逸到根外的绝对路径。
+        // 路径安全边界：只接受 registry 根目录内的文件（<cwd>/.x-code/agents、
+        // ~/.x-code/agents、plugin agentDirs），拒绝逃逸到根外的绝对路径。
         // agent 模板是「可执行的配置」（system prompt + 工具白名单 + 模型覆盖），
         // 放任任意路径等于把只读工具升级成「从任意位置装载指令」的原语。
         const allowedRoots = [
-          join(deps.cwd, '.step-code', 'agents'),
-          join(homedir(), '.step-code', 'agents'),
+          join(deps.cwd, '.x-code', 'agents'),
+          join(homedir(), '.x-code', 'agents'),
           ...(deps.pluginAgents ?? []).flatMap((p) => p.agentDirs),
         ];
         const absFile = resolve(deps.cwd, req.agentFile);

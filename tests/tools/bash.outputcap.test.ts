@@ -32,16 +32,16 @@ beforeEach(() => {
   // 用临时 cwd 与 home：验证默认走集中目录，同时不写入真实用户目录。
   cwd = mkdtempSync(join(tmpdir(), 'sc-bashcap-'));
   fakeHome = mkdtempSync(join(tmpdir(), 'sc-bashcap-home-'));
-  previousTestHome = process.env.STEP_CODE_TEST_HOME;
+  previousTestHome = process.env.X_CODE_TEST_HOME;
   previousOutputOverride = process.env[TOOL_OUTPUT_DIR_ENV];
-  process.env.STEP_CODE_TEST_HOME = fakeHome;
+  process.env.X_CODE_TEST_HOME = fakeHome;
   delete process.env[TOOL_OUTPUT_DIR_ENV];
 });
 afterEach(() => {
   rmSync(cwd, { recursive: true, force: true });
   rmSync(fakeHome, { recursive: true, force: true });
-  if (previousTestHome === undefined) delete process.env.STEP_CODE_TEST_HOME;
-  else process.env.STEP_CODE_TEST_HOME = previousTestHome;
+  if (previousTestHome === undefined) delete process.env.X_CODE_TEST_HOME;
+  else process.env.X_CODE_TEST_HOME = previousTestHome;
   if (previousOutputOverride === undefined) delete process.env[TOOL_OUTPUT_DIR_ENV];
   else process.env[TOOL_OUTPUT_DIR_ENV] = previousOutputOverride;
 });
@@ -66,7 +66,7 @@ describe('bash 输出收集上限', () => {
     const savedPath = /完整输出已存到 (\S+)（/.exec(r.content)?.[1];
     expect(savedPath).toBeTruthy();
     expect(isPathWithin(cwd, savedPath!)).toBe(false); // 默认集中存储在 cwd 之外
-    expect(existsSync(join(cwd, '.step-code'))).toBe(false);
+    expect(existsSync(join(cwd, '.x-code'))).toBe(false);
     const files = overflowFiles(cwd);
     expect(files.length).toBe(1);
     expect(savedPath).toBe(join(getToolOutputDirs(cwd).toolOutput, files[0]!));

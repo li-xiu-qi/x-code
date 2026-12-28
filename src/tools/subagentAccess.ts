@@ -34,7 +34,7 @@ const BUILTIN_PARALLEL: Record<string, 'read' | 'all'> = {
  * 找不到或解析失败返回 undefined（调用方按保守处理）。
  */
 function readTemplateTools(cwd: string, agentType: string): string[] | undefined {
-  for (const dir of [join(cwd, '.step-code', 'agents'), join(homedir(), '.step-code', 'agents')]) {
+  for (const dir of [join(cwd, '.x-code', 'agents'), join(homedir(), '.x-code', 'agents')]) {
     const file = join(dir, `${agentType}.md`);
     try {
       const raw = readFileSync(file, 'utf8');

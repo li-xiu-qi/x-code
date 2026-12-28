@@ -222,7 +222,7 @@ export const TYPECHECK_TIMEOUT_MS = 120_000;
 
 /** 返回真正执行 JavaScript 的 Node 运行时；SEA 的 process.execPath 是应用自身，不能拿来跑 tsc。 */
 export function typecheckNodeCommand(): string {
-  const explicit = process.env.STEP_CODE_NODE?.trim();
+  const explicit = process.env.X_CODE_NODE?.trim();
   if (explicit !== undefined && explicit !== '') return explicit;
   const npmNode = process.env.npm_node_execpath?.trim();
   if (npmNode !== undefined && npmNode !== '') return npmNode;
@@ -245,7 +245,7 @@ export async function typecheck(dir: string, timeoutMs = TYPECHECK_TIMEOUT_MS, s
     return { ok: true, skipped: true, detail: '无 tsconfig.json，跳过 typecheck' };
   }
   // 优先用本地 node_modules/typescript（junction 共享主仓依赖），避免依赖全局 npx。
-  // 执行器必须是 Node，而不是 process.execPath：后者在 SEA 中会再次启动 Step Code。
+  // 执行器必须是 Node，而不是 process.execPath：后者在 SEA 中会再次启动 X Code。
   const tscBin = join(dir, 'node_modules', 'typescript', 'bin', 'tsc');
   if (!existsSync(tscBin)) {
     return { ok: true, skipped: true, detail: '未找到 typescript，跳过 typecheck' };
@@ -265,7 +265,7 @@ export async function typecheck(dir: string, timeoutMs = TYPECHECK_TIMEOUT_MS, s
       return {
         ok: false,
         skipped: false,
-        detail: `找不到 Node.js 运行时（${typecheckNodeCommand()}）。请安装 Node.js，或用 STEP_CODE_NODE 指定可执行文件后重试。`,
+        detail: `找不到 Node.js 运行时（${typecheckNodeCommand()}）。请安装 Node.js，或用 X_CODE_NODE 指定可执行文件后重试。`,
       };
     }
     const out = ((err.stdout ?? '') + (err.stderr ?? '')).trim().split('\n').slice(-15).join('\n');

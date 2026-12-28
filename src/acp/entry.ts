@@ -1,6 +1,6 @@
 import { resolve } from 'node:path';
 import { renderConfigDiagnostics } from '../chat/configWarningText.js';
-import { loadConfig, resolveModelEntry, type ConfigLoadDiagnostics, type StepCodeConfig } from '../config/config.js';
+import { loadConfig, resolveModelEntry, type ConfigLoadDiagnostics, type XCodeConfig } from '../config/config.js';
 import { collectConfigWarnings } from '../config/diagnostics.js';
 import { setLocale } from '../i18n.js';
 import type { ChatProvider } from '../provider/types.js';
@@ -33,7 +33,7 @@ export async function runAcp(options: {
   let diagnostics: ConfigLoadDiagnostics | undefined;
   const baseConfig = loadConfig(cwd, { model, provider: providerName, resolveModelAlias: false }, (result) => { diagnostics = result; });
   const config = resolveModelEntry(baseConfig, baseConfig.model) ?? baseConfig;
-  const models = new Map<string, { config: StepCodeConfig; displayName: string }>();
+  const models = new Map<string, { config: XCodeConfig; displayName: string }>();
   for (const [alias, entry] of Object.entries(baseConfig.models ?? {})) {
     try {
       const resolved = resolveModelEntry(baseConfig, alias);
@@ -60,7 +60,7 @@ export async function runAcp(options: {
   const defaultModel = models.has(baseConfig.model) ? baseConfig.model : config.model;
   if (!models.has(defaultModel)) models.set(defaultModel, { config, displayName: defaultModel });
   const defaultSelection = models.get(defaultModel)!.config;
-  const resolveModel = (id?: string): StepCodeConfig => {
+  const resolveModel = (id?: string): XCodeConfig => {
     if (!id || id === defaultModel) return defaultSelection;
     const configured = models.get(id);
     if (configured) return configured.config;
@@ -80,8 +80,8 @@ export async function runAcp(options: {
   process.env.NODE_USE_ENV_PROXY ??= '1';
   let proxyReady: Promise<void> | undefined;
   const configureProxy = () => (proxyReady ??= import('../utils/proxy.js').then(({ configureProxyFromEnv }) => configureProxyFromEnv()));
-  const providers = new WeakMap<StepCodeConfig, Promise<ChatProvider>>();
-  const provider = (selected: StepCodeConfig) => {
+  const providers = new WeakMap<XCodeConfig, Promise<ChatProvider>>();
+  const provider = (selected: XCodeConfig) => {
     let ready = providers.get(selected);
     if (!ready) {
       ready = configureProxy()
@@ -104,7 +104,7 @@ export async function runAcp(options: {
     return composeAcpRuntime(config, cwd, options.skills);
   };
 
-  const sessionDir = process.env.STEP_CODE_ACP_SESSION_DIR?.trim();
+  const sessionDir = process.env.X_CODE_ACP_SESSION_DIR?.trim();
   const store = new SessionStore(sessionDir || undefined);
   // CLI flag 压过 config.toml 的 permission_mode；ACP 侧据此决定是否发权限请求。
   // 之前 --yolo/--auto 只做互斥校验、未传给 server，导致 ACP 下必须逐次人工审批。
@@ -115,7 +115,7 @@ export async function runAcp(options: {
   if (options.mode !== undefined && !isWorkMode(options.mode)) {
     throw new Error('Invalid --mode (expected code, writing, or general)');
   }
-  const legacy = process.env.STEP_CODE_PROFILE;
+  const legacy = process.env.X_CODE_PROFILE;
   const mode = options.mode ?? (legacy === 'writing' ? 'writing'
     : legacy === 'general' ? 'general'
     : legacy === 'coding' || legacy === 'code' ? 'code' : baseConfig.workMode);

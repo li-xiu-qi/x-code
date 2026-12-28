@@ -8,13 +8,13 @@ let cwd: string;
 
 beforeEach(() => {
   cwd = join(tmpdir(), `sa-${Date.now()}-${Math.random().toString(36).slice(2)}`);
-  mkdirSync(join(cwd, '.step-code', 'agents'), { recursive: true });
+  mkdirSync(join(cwd, '.x-code', 'agents'), { recursive: true });
 });
 afterEach(() => rmSync(cwd, { recursive: true, force: true }));
 
 function writeTemplate(name: string, tools: string[] | null): void {
   const fm = tools === null ? 'description: x' : `description: x\ntools: [${tools.map((t) => `'${t}'`).join(', ')}]`;
-  writeFileSync(join(cwd, '.step-code', 'agents', `${name}.md`), `---\n${fm}\n---\nbody`, 'utf8');
+  writeFileSync(join(cwd, '.x-code', 'agents', `${name}.md`), `---\n${fm}\n---\nbody`, 'utf8');
 }
 
 describe('subagentParallelKind', () => {

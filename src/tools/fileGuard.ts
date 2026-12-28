@@ -58,10 +58,10 @@ export class FileGuard {
   checkProtected(absPath: string): GuardVerdict {
     const normalized = normalize(absPath).replace(/\\/g, '/');
     const parts = normalized.split('/');
-    // 检查路径中是否包含 .step-code/ 下的配置文件
-    const isStepCodeDir = parts.includes('.step-code') || parts.includes('.claude') || parts.includes('.kimi-code') || parts.includes('.codex');
+    // 检查路径中是否包含 .x-code/ 下的配置文件
+    const isXCodeDir = parts.includes('.x-code') || parts.includes('.claude') || parts.includes('.kimi-code') || parts.includes('.codex');
     const basename = parts[parts.length - 1] ?? '';
-    if (isStepCodeDir && PROTECTED_BASENAMES.has(basename)) {
+    if (isXCodeDir && PROTECTED_BASENAMES.has(basename)) {
       return {
         kind: 'protected',
         message:

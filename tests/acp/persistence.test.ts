@@ -69,7 +69,7 @@ it('persists new and actual agent messages across server restart without duplica
   const store = new SessionStore(dir), cwd = process.cwd(), h = harness(store);
   const save = vi.spyOn(store, 'save');
   h.send(9, 'initialize', { protocolVersion: 1 });
-  expect((await h.wait(9)).result.agentCapabilities._meta.stepCodeDurableSessions).toBe(true);
+  expect((await h.wait(9)).result.agentCapabilities._meta.xCodeDurableSessions).toBe(true);
   h.send(1, 'session/new', { cwd });
   const id = (await h.wait(1)).result.sessionId;
   expect(save).toHaveBeenCalledTimes(1);

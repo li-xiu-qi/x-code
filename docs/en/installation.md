@@ -7,13 +7,11 @@
 
 > Build X Code using the [quick start](./quickstart.md) and launch `x-code`. Legacy releases still use `step` and the original filenames. For the current npm source install use `npm uninstall -g x-code`.
 
-> If you already have another AI agent at hand, [`skills/step-code-install/`](../../skills/step-code-install/SKILL.md) is an install-instructions skill: point your agent at it and it can carry out the steps on this page for you.
-
 ## Requirements
 
 - **Node.js >= 22** (the `glob` tool uses `node:fs.globSync`, an API available from Node 22 onward). Not needed if you use the standalone executable.
 - **pnpm**: only required when installing from source or contributing to development. Not needed for npm installs of prebuilt artifacts.
-- Windows users: the `bash` tool prefers Git Bash (installing [Git for Windows](https://git-scm.com/download/win) is recommended); when it is absent, it falls back to WSL, busybox-w32, and PowerShell in that order. If Git Bash is installed in a non-standard location, set the `STEP_SHELL_PATH` environment variable to the absolute path of `bash.exe`.
+- Windows users: the `bash` tool prefers Git Bash (installing [Git for Windows](https://git-scm.com/download/win) is recommended); when it is absent, it falls back to WSL, busybox-w32, and PowerShell in that order. If Git Bash is installed in a non-standard location, set the `X_CODE_SHELL_PATH` environment variable to the absolute path of `bash.exe`.
 
 ## Choose an installation method
 
@@ -32,9 +30,9 @@ Download the platform-specific artifact from [Releases](https://github.com/li-xi
 
 | Platform | Download |
 |----------|----------|
-| Windows x64 | [step-code-win32-x64.exe](https://github.com/li-xiu-qi/x-code/releases/latest/download/step-code-win32-x64.exe) |
-| macOS Apple Silicon | [step-code-darwin-arm64](https://github.com/li-xiu-qi/x-code/releases/latest/download/step-code-darwin-arm64) |
-| Linux x64 | [step-code-linux-x64](https://github.com/li-xiu-qi/x-code/releases/latest/download/step-code-linux-x64) |
+| Windows x64 | [x-code-win32-x64.exe](https://github.com/li-xiu-qi/x-code/releases/latest/download/x-code-win32-x64.exe) |
+| macOS Apple Silicon | [x-code-darwin-arm64](https://github.com/li-xiu-qi/x-code/releases/latest/download/x-code-darwin-arm64) |
+| Linux x64 | [x-code-linux-x64](https://github.com/li-xiu-qi/x-code/releases/latest/download/x-code-linux-x64) |
 
 Each artifact comes with a same-name `.sha256` checksum file (append `.sha256` to the same path). After downloading, rename it to `x-code` (or `x-code.exe` on Windows) and place it on your PATH.
 
@@ -51,7 +49,7 @@ xattr -d com.apple.quarantine x-code 2>/dev/null || true
 One command installs the latest version (a permalink that always resolves to the latest Release's tarball):
 
 ```bash
-npm i -g https://github.com/li-xiu-qi/x-code/releases/latest/download/step-code.tgz
+npm i -g https://github.com/li-xiu-qi/x-code/releases/latest/download/x-code.tgz
 x-code --version
 ```
 
@@ -68,7 +66,7 @@ npm i -g https://github.com/li-xiu-qi/x-code/releases/download/<tag>/x-code-<ver
 Install directly from the development branch to get the latest code at the moment:
 
 ```bash
-npm i -g github:li-xiu-qi/x-code#step-code-community
+npm i -g github:li-xiu-qi/x-code#x-code
 x-code --version
 ```
 
@@ -78,10 +76,10 @@ This path resolves dependencies via npm's own logic, not the repository's pnpm l
 
 ## Install from source
 
-The current `step-code-community` branch is iterating quickly, and releases may not catch up to the latest code. To get the newest features, build from source:
+The current `x-code` branch is iterating quickly, and releases may not catch up to the latest code. To get the newest features, build from source:
 
 ```bash
-git clone -b step-code-community https://github.com/li-xiu-qi/x-code.git
+git clone -b x-code https://github.com/li-xiu-qi/x-code.git
 cd x-code
 pnpm install
 pnpm build        # tsc compiles to dist/
@@ -119,8 +117,8 @@ Download the new version and overwrite the file in place.
 Re-run the original install command; npm re-resolves the URL or git reference and overwrites the existing installation:
 
 ```bash
-npm i -g https://github.com/li-xiu-qi/x-code/releases/latest/download/step-code.tgz  # latest Release tarball
-npm i -g github:li-xiu-qi/x-code#step-code-community                                  # source branch
+npm i -g https://github.com/li-xiu-qi/x-code/releases/latest/download/x-code.tgz  # latest Release tarball
+npm i -g github:li-xiu-qi/x-code#x-code                                  # source branch
 ```
 
 `npm update -g x-code` does not work for these variants—it targets registry packages, while the sources here are git references or URLs.
@@ -130,7 +128,7 @@ npm i -g github:li-xiu-qi/x-code#step-code-community                            
 Source installs are symlink installs. Pull the latest code and rebuild; there is no need to link again. Make sure you are on the recommended branch:
 
 ```bash
-git checkout step-code-community   # confirm you are on the recommended branch
+git checkout x-code   # confirm you are on the recommended branch
 git pull
 pnpm install    # when dependencies have changed
 pnpm build
@@ -155,7 +153,7 @@ cd x-code
 pnpm unlink --global   # removes the global x-code command
 ```
 
-Configuration, session records, and other data live in `~/.step-code/`. The uninstall command does not touch them; delete that directory manually for a full cleanup.
+Configuration, session records, and other data live in `~/.x-code/`. The uninstall command does not touch them; delete that directory manually for a full cleanup.
 
 ## FAQ
 
@@ -163,7 +161,7 @@ Configuration, session records, and other data live in `~/.step-code/`. The unin
 
 **Not sure which version is running**: `x-code --version` outputs something like `0.1.0 (a1b2c3d 2026-08-03T02:46Z)`, where the parenthesized part is the commit and build timestamp at build time. The version number changes once per release cycle, while the build identifier changes on every build—only by combining both can you uniquely identify a specific artifact. A `+dirty` suffix after the commit means the artifact was built from a workspace with uncommitted changes and does not correspond to any commit. If only the version number is present with no parenthesized part, it means git information was unavailable at build time (e.g. built from a tarball).
 
-**`bash` tool reports "no usable shell interpreter" on Windows**: none of Git Bash, WSL, busybox, or PowerShell was detected. Installing [Git for Windows](https://git-scm.com/download/win) is the easiest fix; if it is already installed but in a non-standard location, set the `STEP_SHELL_PATH` environment variable to the absolute path of `bash.exe`.
+**`bash` tool reports "no usable shell interpreter" on Windows**: none of Git Bash, WSL, busybox, or PowerShell was detected. Installing [Git for Windows](https://git-scm.com/download/win) is the easiest fix; if it is already installed but in a non-standard location, set the `X_CODE_SHELL_PATH` environment variable to the absolute path of `bash.exe`.
 
 **Build reports type errors**: run `pnpm install` first to ensure dependencies are complete, then `pnpm build`; if it still fails, run `pnpm typecheck` to see the exact location.
 

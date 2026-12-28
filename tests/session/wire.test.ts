@@ -19,7 +19,7 @@ function fullPath(id: string): string {
 }
 
 beforeEach(() => {
-  base = mkdtempSync(join(tmpdir(), 'stepcode-wire-'));
+  base = mkdtempSync(join(tmpdir(), 'xcode-wire-'));
   store = new SessionStore(base);
 });
 

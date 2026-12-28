@@ -11,9 +11,9 @@ dist-branch/
 !.env.example
 
 # 运行时与本地数据
-.step-code/*
-!.step-code/commands/
-!.step-code/commands/builtin/
+.x-code/*
+!.x-code/commands/
+!.x-code/commands/builtin/
 .codegraph/
 .kimi-code/
 mcp-test-server/

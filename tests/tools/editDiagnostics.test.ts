@@ -16,7 +16,7 @@ let dir: string;
 let ctx: { cwd: string };
 
 beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), 'stepcode-editdiag-'));
+  dir = mkdtempSync(join(tmpdir(), 'xcode-editdiag-'));
   ctx = { cwd: dir };
 });
 

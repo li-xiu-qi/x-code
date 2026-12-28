@@ -55,7 +55,7 @@ import {
   saveDefaultProvider,
   saveLanguage,
   saveMemoryEnabled,
-  type StepCodeConfig,
+  type XCodeConfig,
 } from '../config/config.js';
 import { getLocale, setLocale, t } from '../i18n.js';
 import type { McpManager } from '../mcp/manager.js';
@@ -161,7 +161,7 @@ export interface PiChatDeps {
   reloadSubagents?: () => void;
   ctx: ToolContext;
   model: string;
-  config: StepCodeConfig;
+  config: XCodeConfig;
   initialMode: PermissionMode;
   /** 启动时按 flag > config > session > code 解析好的初始工作模式；缺省回退 session.workMode ?? 'code'。 */
   initialWorkMode?: WorkMode;
@@ -191,7 +191,7 @@ export interface PiChatDeps {
    * 重载配置（/reload）。组合根注入：重跑 loadConfig 并换掉模块级 config/ctx/hookEngine 引用，
    * 失败时保证一步不落（旧配置整体保留），这里只负责把结果反馈到界面。
    */
-  reloadConfig?: () => { config: StepCodeConfig } | { error: string };
+  reloadConfig?: () => { config: XCodeConfig } | { error: string };
   /** plugin 贡献的命令模板（name 已带 <pluginId>: 前缀）。 */
   pluginCommands?: PluginCommand[];
   /** 已发现的 plugin id 列表（供 /plugin 参数补全）。 */
@@ -467,7 +467,7 @@ export class PiChat {
   }
   private controller: AbortController | null = null;
   private streamBuffer: StreamBuffer;
-  /** 自定义命令注册表（.step-code/commands/*.md 加载）。 */
+  /** 自定义命令注册表（.x-code/commands/*.md 加载）。 */
   private readonly commands: CommandDefinition[] = [];
   /**
    * 压缩摘要的 provider 实例缓存（键为别名）。没有这层缓存时每轮 runTurn 与每次 /compact
@@ -996,7 +996,7 @@ export class PiChat {
         kind: 'note',
         text: `检测到上次运行（pid ${ungraceful.pid}，${when}）未正常退出：没有留下任何退出记录。` +
           resumeHint +
-          '如果是闪退（非手动关窗），请把 ~/.step-code/lifecycle.jsonl 末尾几行发给维护者。',
+          '如果是闪退（非手动关窗），请把 ~/.x-code/lifecycle.jsonl 末尾几行发给维护者。',
       });
     }
     // 活跃会话心跳：本进程若被外部杀死，下次启动靠它给出恢复指针。后续每次
@@ -1095,7 +1095,7 @@ export class PiChat {
     // 不抢在这一步退出，终端就会被留在 alt-screen + 鼠标上报全开 + raw mode 的污染态。
     this.stopHeapWatch = startHeapWatch({
       notify: (text) => this.push({ kind: 'note', text }),
-      dumpDir: join(homedir(), '.step-code'),
+      dumpDir: join(homedir(), '.x-code'),
       onCritical: () => this.criticalHeapExit(),
     });
     this.tui.requestRender();
@@ -1253,7 +1253,7 @@ ${task.output === '' ? '（暂无输出）' : task.output}`,
    * 没有可交互对象，静默忽略保持既有行为。
    */
   private handleTerminalMouse(ev: { kind: string; button: number; col: number; row: number }): void {
-    if (process.env.STEP_CODE_DEBUG_MOUSE === '1') {
+    if (process.env.X_CODE_DEBUG_MOUSE === '1') {
       const top = this.transcriptScrollView?.scrollTop ?? 0;
       const probe = this.transcript.imageRegionAt(ev.row + top, ev.col);
       mouseDebug(`ev=${JSON.stringify(ev)} scrollTop=${top} hit=${probe !== undefined ? `${probe.blockIdx}/${probe.imgIdx}@${probe.startRow}+${probe.spanRows}` : 'none'}`);
@@ -1328,7 +1328,7 @@ ${task.output === '' ? '（暂无输出）' : task.output}`,
     if (file === undefined) {
       try {
         const ext = img.mediaType.split('/')[1] ?? 'png';
-        file = join(tmpdir(), `step-code-image-${randomBytes(4).toString('hex')}.${ext}`);
+        file = join(tmpdir(), `x-code-image-${randomBytes(4).toString('hex')}.${ext}`);
         writeFileSync(file, Buffer.from(img.base64, 'base64'));
       } catch {
         this.push({ kind: 'note', text: '原图导出失败：临时目录不可写' });
@@ -2620,7 +2620,7 @@ ${task.output === '' ? '（暂无输出）' : task.output}`,
           text:
             this.deps.mcp !== undefined
               ? formatMcpStatus(this.deps.mcp)
-              : '没有配置 MCP 服务器（~/.step-code/mcp.json）',
+              : '没有配置 MCP 服务器（~/.x-code/mcp.json）',
         });
         return;
 
@@ -3304,7 +3304,7 @@ ${task.output === '' ? '（暂无输出）' : task.output}`,
   }
 
   /**
-   * 刷新 subagent 模板：重新扫描磁盘上的 .step-code/agents/*.md，
+   * 刷新 subagent 模板：重新扫描磁盘上的 .x-code/agents/*.md，
    * 合并 plugin agents，更新 deps.subagentRegistry。
    * /agents reload 与 /reload 共用，避免两处逻辑漂移。
    * 没有活跃 turn 时返回提示（下次 turn 会自动读取），不抛错。
@@ -3453,7 +3453,7 @@ ${task.output === '' ? '（暂无输出）' : task.output}`,
     const names = [...registry.skills.keys()];
     if (args === '') {
       if (names.length === 0) {
-        this.push({ kind: 'note', text: '没有发现任何技能（放到 .step-code/skills/ 或 ~/.step-code/skills/）' });
+        this.push({ kind: 'note', text: '没有发现任何技能（放到 .x-code/skills/ 或 ~/.x-code/skills/）' });
         return;
       }
       const picked = await this.showInlinePicker({
@@ -3736,9 +3736,9 @@ ${task.output === '' ? '（暂无输出）' : task.output}`,
       // 构建 dream 选项
       const dreamOpts: DreamOptions = {
         dryRun,
-        memoryDir: join(this.session.cwd, '.step-code', 'memory'),
-        skillDir: join(this.session.cwd, '.step-code', 'skills'),
-        globalMemoryDir: join(homedir(), '.step-code', 'memory'),
+        memoryDir: join(this.session.cwd, '.x-code', 'memory'),
+        skillDir: join(this.session.cwd, '.x-code', 'skills'),
+        globalMemoryDir: join(homedir(), '.x-code', 'memory'),
       };
 
       // 从 config 读取 dream 设置（如模型覆盖）
@@ -3801,9 +3801,9 @@ ${task.output === '' ? '（暂无输出）' : task.output}`,
     if (source.length === 0) return;
 
     const dreamOpts: DreamOptions = {
-      memoryDir: join(this.session.cwd, '.step-code', 'memory'),
-      skillDir: join(this.session.cwd, '.step-code', 'skills'),
-      globalMemoryDir: join(homedir(), '.step-code', 'memory'),
+      memoryDir: join(this.session.cwd, '.x-code', 'memory'),
+      skillDir: join(this.session.cwd, '.x-code', 'skills'),
+      globalMemoryDir: join(homedir(), '.x-code', 'memory'),
     };
     if (dreamCfg.model) dreamOpts.model = dreamCfg.model;
     if (dreamCfg.maxTokensPerSegment) dreamOpts.maxTokensPerSegment = dreamCfg.maxTokensPerSegment;
@@ -4076,7 +4076,7 @@ ${task.output === '' ? '（暂无输出）' : task.output}`,
    * /heapdump：导出 V8 堆快照到诊断目录。
    *
    * 用途：用户反馈内存异常时，让用户手动触发一次堆快照，事后用 Chrome DevTools
-   * 或 v8.getHeapSnapshot 分析。快照文件动辄几百 MB，落在 ~/.step-code/ 而不是
+   * 或 v8.getHeapSnapshot 分析。快照文件动辄几百 MB，落在 ~/.x-code/ 而不是
    * 工作目录。
    *
    * 与崩溃时的自动 heapsnapshot 区别：那个只在撞堆上限时触发（--heapsnapshot-near-heap-limit），
@@ -4702,15 +4702,6 @@ ${task.output === '' ? '（暂无输出）' : task.output}`,
     this.push({ kind: 'note', text: '正在压缩上下文…' });
     try {
       const compaction = this.compactionBinding;
-      // 压缩请求使用父会话的 system prompt + tools → 前缀同构 → 命中 prompt cache
-      const compactionSystem = composeSystem({
-        prefix: this.deps.buildSystemPrefix(this.workMode),
-        skills: skillListingForConfig(this.deps.skillsRef.current, this.deps.config, this.deps.ctx.cwd),
-        subagents: subagentListing([...this.deps.subagentRegistry.values()]),
-        agentsMd: this.deps.agentsMd,
-        memory: this.deps.config.memory?.enabled === true ? memorySection(scanMemory(this.deps.ctx.cwd)) : '',
-        sessionContext: this.sessionContext,
-      });
       const compacted = await fullCompact(
         compaction.provider ?? this.provider,
         this.history,
@@ -4722,9 +4713,7 @@ ${task.output === '' ? '（暂无输出）' : task.output}`,
           headTokens: this.deps.config.compaction.userMessageHeadTokens,
         },
         controller.signal,
-        undefined,
-        compactionSystem,
-        toAnthropicTools(), // 全量工具（PiChat 默认不限制，与 turn 一致）
+        this.deps.config.compaction.preserveThinking,
       );
       if (controller.signal.aborted) {
         this.push({ kind: 'note', text: '压缩已中断，历史未改动' });
@@ -5942,7 +5931,7 @@ ${task.output === '' ? '（暂无输出）' : task.output}`,
    */
   openExternalEditor(): boolean {
     const text = this.editor.getText();
-    const tmpFile = join(tmpdir(), `step-code-prompt-${Date.now()}.md`);
+    const tmpFile = join(tmpdir(), `x-code-prompt-${Date.now()}.md`);
     try {
       writeFileSync(tmpFile, text, 'utf8');
     } catch {

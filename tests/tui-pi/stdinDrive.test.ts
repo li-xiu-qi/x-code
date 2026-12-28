@@ -31,10 +31,10 @@ async function driveApp(inject: string): Promise<{ bytes: number; delta: number;
   delete env['VITEST_WORKER_ID'];
   // 生命周期日志隔离：测试收尾用 SIGTERM 杀子进程，不写 exit 记录，
   // 不隔离的话每轮全量测试都会让下次真机启动误报「上次未正常退出」。
-  env['STEP_CODE_DIAG_DIR'] = mkdtempSync(join(tmpdir(), 'step-diag-'));
+  env['X_CODE_DIAG_DIR'] = mkdtempSync(join(tmpdir(), 'step-diag-'));
   // 跳过堆重拉起（2026-10-06 起默认目标 8192MB 会触发 re-exec 父子结构）：
   // 测试收尾 SIGTERM 只杀父进程会让孙进程孤儿化泄漏，且多一跳启动延迟。
-  env['STEP_CODE_MAX_HEAP_MB'] = '512';
+  env['X_CODE_MAX_HEAP_MB'] = '512';
 
   const child = spawn(process.execPath, [entry], { cwd: repoRoot, env, stdio: ['pipe', 'pipe', 'pipe'] });
   let bytes = 0;
@@ -71,7 +71,7 @@ async function driveApp(inject: string): Promise<{ bytes: number; delta: number;
 
 async function driveMouseApp(): Promise<{ bytes: number; alive: boolean; log: string }> {
   const home = mkdtempSync(join(tmpdir(), 'step-mouse-home-'));
-  mkdirSync(join(home, '.step-code'), { recursive: true });
+  mkdirSync(join(home, '.x-code'), { recursive: true });
   const env = { ...process.env };
   delete env['NODE_ENV'];
   delete env['VITEST'];
@@ -79,11 +79,11 @@ async function driveMouseApp(): Promise<{ bytes: number; alive: boolean; log: st
   // 鼠标诊断写入隔离 HOME，既避免读取真实用户日志，也让每次断言只对应本次注入。
   env['HOME'] = home;
   env['USERPROFILE'] = home;
-  env['STEP_CODE_DEBUG_MOUSE'] = '1';
+  env['X_CODE_DEBUG_MOUSE'] = '1';
   // 隔离 HOME 没有真实配置；提供仅用于跳过首次配置向导的伪 key，本测试不会发模型请求。
-  env['STEP_CODE_API_KEY'] = 'stdin-drive-test-key';
-  env['STEP_CODE_DIAG_DIR'] = mkdtempSync(join(tmpdir(), 'step-diag-'));
-  env['STEP_CODE_MAX_HEAP_MB'] = '512';
+  env['X_CODE_API_KEY'] = 'stdin-drive-test-key';
+  env['X_CODE_DIAG_DIR'] = mkdtempSync(join(tmpdir(), 'step-diag-'));
+  env['X_CODE_MAX_HEAP_MB'] = '512';
 
   const child = spawn(process.execPath, [entry], { cwd: repoRoot, env, stdio: ['pipe', 'pipe', 'pipe'] });
   let bytes = 0;
@@ -104,7 +104,7 @@ async function driveMouseApp(): Promise<{ bytes: number; alive: boolean; log: st
   });
 
   child.stdin!.write(SGR_PRESS);
-  const logPath = join(home, '.step-code', 'debug-mouse.log');
+  const logPath = join(home, '.x-code', 'debug-mouse.log');
   let log = '';
   const deadline = Date.now() + 10_000;
   while (Date.now() < deadline && !exited) {
@@ -144,15 +144,15 @@ async function driveAppCapture(inject: string, expected: string): Promise<{ out:
   // 隔离 HOME + 伪 key：干净的 CI runner 上没有真实配置，不隔离就会停在首次配置向导，
   // 断言要的提示行（如 /rename 的「重命名会话」）永远画不出来。本用例不发模型请求。
   const home = mkdtempSync(join(tmpdir(), 'step-capture-home-'));
-  mkdirSync(join(home, '.step-code'), { recursive: true });
+  mkdirSync(join(home, '.x-code'), { recursive: true });
   const env = { ...process.env };
   delete env['NODE_ENV'];
   delete env['VITEST'];
   delete env['VITEST_WORKER_ID'];
   env['HOME'] = home;
   env['USERPROFILE'] = home;
-  env['STEP_CODE_API_KEY'] = 'stdin-drive-test-key';
-  env['STEP_CODE_MAX_HEAP_MB'] = '512';
+  env['X_CODE_API_KEY'] = 'stdin-drive-test-key';
+  env['X_CODE_MAX_HEAP_MB'] = '512';
   const child = spawn(process.execPath, [entry], { cwd: repoRoot, env, stdio: ['pipe', 'pipe', 'pipe'] });
   let out = '';
   let exited = false;

@@ -26,7 +26,7 @@ const BIG_PAD = `${'y'.repeat(600 * 1024)}\n`;
 const LONG_LINE = `${'z'.repeat(1200 * 1024)}\n`;
 
 beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), 'stepcode-grep-blind-'));
+  dir = mkdtempSync(join(tmpdir(), 'xcode-grep-blind-'));
   ctx = { cwd: dir };
 });
 

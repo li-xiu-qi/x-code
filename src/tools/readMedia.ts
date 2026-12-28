@@ -147,8 +147,8 @@ function offloadMedia<
 export function classifyJimpError(msg: string, exists: (p: string) => boolean = existsSync): string {
   if (/cannot find package|cannot find module|err_module_not_found/i.test(msg)) {
     // 目录更名/迁移后的旧进程：动态 import 按调用时的文件路径向上解析 node_modules，
-    // 路径已悬空时即便新位置装好了包也解析不到（2026-10-14 实证：step-code-pi →
-    // step-code-community 更名后，旧进程的 read_media 全部报 jimp 缺失）。
+    // 路径已悬空时即便新位置装好了包也解析不到（2026-10-14 实证：x-code-pi →
+    // x-code 更名后，旧进程的 read_media 全部报 jimp 缺失）。
     // 判别：本模块文件自己在磁盘上已经不存在 = 进程跑在迁移前的旧路径上。
     // exists 依赖注入仅为可测（ESM 下 vi.spyOn node:fs 不可行）。
     let staleProc = false;

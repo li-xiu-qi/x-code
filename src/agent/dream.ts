@@ -107,11 +107,11 @@ export interface DreamOptions {
   signal?: AbortSignal;
   /** dry-run 模式：只解析不写入。 */
   dryRun?: boolean;
-  /** 项目 memory 目录（`.step-code/memory/`）。 */
+  /** 项目 memory 目录（`.x-code/memory/`）。 */
   memoryDir?: string;
-  /** 项目 skill 目录（`.step-code/skills/`）。 */
+  /** 项目 skill 目录（`.x-code/skills/`）。 */
   skillDir?: string;
-  /** 全局 memory 目录（`~/.step-code/memory/`）。 */
+  /** 全局 memory 目录（`~/.x-code/memory/`）。 */
   globalMemoryDir?: string;
 }
 

@@ -692,3 +692,18 @@ describe('usage 锚点的有效性与守卫解除', () => {
     expect(again.streamParams().filter((p) => p['model'] === 'summary-model')).toHaveLength(1);
   });
 });
+
+it('压缩后仍饱和，新增大量上下文后可以再次阻塞压缩', async () => {
+  const { provider, streamParams } = makeFakeProvider([
+    { textChunks: [], finalContent: [textBlock('首次摘要')] },
+    { textChunks: [], finalContent: [toolUseBlock('c1', 'nonexistent_tool', {})],
+      usage: { input_tokens: 480000, output_tokens: 5 } as Anthropic.Usage },
+    { textChunks: [], finalContent: [textBlock('第二次摘要')] },
+    { textChunks: ['完成'], finalContent: [textBlock('完成')] },
+  ]);
+  const events = await collect(runAgent({
+    ...baseOpts(provider, bigHistory()), compaction: THRESHOLDS, compactionModel: 'summary-model',
+  }));
+  expect(streamParams().filter(p => p['model'] === 'summary-model')).toHaveLength(2);
+  expect(events.at(-1)?.type).toBe('turn_done');
+});

@@ -20,17 +20,17 @@ let previousOutputOverride: string | undefined;
 beforeEach(() => {
   cwd = mkdtempSync(join(tmpdir(), 'sc-grepspill-'));
   fakeHome = mkdtempSync(join(tmpdir(), 'sc-grepspill-home-'));
-  previousTestHome = process.env.STEP_CODE_TEST_HOME;
+  previousTestHome = process.env.X_CODE_TEST_HOME;
   previousOutputOverride = process.env[TOOL_OUTPUT_DIR_ENV];
-  process.env.STEP_CODE_TEST_HOME = fakeHome;
+  process.env.X_CODE_TEST_HOME = fakeHome;
   delete process.env[TOOL_OUTPUT_DIR_ENV];
 });
 
 afterEach(() => {
   rmSync(cwd, { recursive: true, force: true });
   rmSync(fakeHome, { recursive: true, force: true });
-  if (previousTestHome === undefined) delete process.env.STEP_CODE_TEST_HOME;
-  else process.env.STEP_CODE_TEST_HOME = previousTestHome;
+  if (previousTestHome === undefined) delete process.env.X_CODE_TEST_HOME;
+  else process.env.X_CODE_TEST_HOME = previousTestHome;
   if (previousOutputOverride === undefined) delete process.env[TOOL_OUTPUT_DIR_ENV];
   else process.env[TOOL_OUTPUT_DIR_ENV] = previousOutputOverride;
 });
@@ -111,7 +111,7 @@ describe('grep 匹配数超限：完整结果落盘', () => {
   it('落盘不可用时退回旧行为：明说上限，不承诺不存在的文件', async () => {
     seedMatches(250);
     // 用环境变量显式指向一个文件：spill 子目录无法创建，必须回退内联截断。
-    const blocker = join(cwd, '.step-code');
+    const blocker = join(cwd, '.x-code');
     process.env[TOOL_OUTPUT_DIR_ENV] = blocker;
     writeFileSync(blocker, 'not a dir');
     const r = await executeTool('grep', { pattern: 'NEEDLE' }, { cwd });

@@ -1,7 +1,7 @@
 import type { McpServerConfig } from '../mcp/manager.js';
 
 /**
- * ACP 入站形态 → step-code 内部形态的纯转换。
+ * ACP 入站形态 → x-code 内部形态的纯转换。
  *
  * 这一层只做「协议块 → 模型内容 / MCP 配置」的映射，不碰会话状态、不发 JSON-RPC，
  * 因此可以单独测。字段形状以官方 Agent Client Protocol 规范为准。
@@ -39,14 +39,14 @@ function fileUriToPath(uri: string): string | null {
   if (match === null) return null;
   let path = decodeURIComponent(match[1]!);
   if (/^\/[a-zA-Z]:\//.test(path)) {
-    // Windows drive letter：/C:/x → C:/x，并统一反斜杠，和 step-code 其它路径输入一致。
+    // Windows drive letter：/C:/x → C:/x，并统一反斜杠，和 x-code 其它路径输入一致。
     path = path.slice(1).replace(/\//g, '\\');
   }
   return path;
 }
 
 /**
- * 把 ACP prompt 内容块转换成 step-code 的 user content。
+ * 把 ACP prompt 内容块转换成 x-code 的 user content。
  *
  * - text：累积为正文。
  * - image：转 Anthropic base64 图片块（多模态）。
@@ -157,7 +157,7 @@ export interface AcpMcpConversion {
 
 /**
  * 把 ACP `session/new` / `session/load` 的 mcpServers（命名数组，按 type 判别）
- * 转成 step-code 的 name-keyed MCP 配置。缺 type 视为 stdio；`type:'acp'` 等
+ * 转成 x-code 的 name-keyed MCP 配置。缺 type 视为 stdio；`type:'acp'` 等
  * 不稳定 transport 丢弃并记入 dropped，由调用方 warn。
  */
 export function acpMcpServersToConfigs(servers: unknown): AcpMcpConversion {

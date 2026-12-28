@@ -842,12 +842,12 @@ describe('TeamStore.merge 五道门', () => {
     }
 
     it('typecheck 运行时不使用 SEA 的 process.execPath', () => {
-      const keys = ['STEP_CODE_NODE', 'npm_node_execpath', 'NODE'];
+      const keys = ['X_CODE_NODE', 'npm_node_execpath', 'NODE'];
       const previous = Object.fromEntries(keys.map((key) => [key, process.env[key]]));
       try {
         for (const key of keys) delete process.env[key];
         expect(typecheckNodeCommand()).toBe('node');
-        process.env.STEP_CODE_NODE = process.execPath;
+        process.env.X_CODE_NODE = process.execPath;
         expect(typecheckNodeCommand()).toBe(process.execPath);
       } finally {
         for (const key of keys) {
@@ -860,15 +860,15 @@ describe('TeamStore.merge 五道门', () => {
     it('Node 不可用时返回可操作的运行时错误', async () => {
       const { wt } = await setupMission();
       await plantFakeTsc(wt, true);
-      const previous = process.env.STEP_CODE_NODE;
-      process.env.STEP_CODE_NODE = join(wt, 'missing-node');
+      const previous = process.env.X_CODE_NODE;
+      process.env.X_CODE_NODE = join(wt, 'missing-node');
       try {
         const result = await typecheck(wt);
         expect(result.ok).toBe(false);
-        expect(result.detail).toContain('STEP_CODE_NODE');
+        expect(result.detail).toContain('X_CODE_NODE');
       } finally {
-        if (previous === undefined) delete process.env.STEP_CODE_NODE;
-        else process.env.STEP_CODE_NODE = previous;
+        if (previous === undefined) delete process.env.X_CODE_NODE;
+        else process.env.X_CODE_NODE = previous;
       }
     });
 

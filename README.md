@@ -61,7 +61,7 @@ Clients can also set `work_mode`, `work_depth` and `thought_level` via `session/
 
 ## Data and permissions
 
-- **Local storage** — Settings and sessions still live under `~/.step-code/`. ACP task lists persist across restarts and are independent in forks.
+- **Local storage** — Settings and sessions live under `~/.x-code/`. ACP task lists persist across restarts and are independent in forks.
 - **Model requests** — Prompts, history and tool results may reach the selected provider. Switching models can carry history over. Resume blocks sending if a saved route no longer matches. Older sessions may lack a saved route.
 - **Delegation** — `spawn_agent` delegates work. External assistants use their own CLI accounts and services. Review the material before approving. Background tracking requires the `stepCodeHostWork` client extension.
 

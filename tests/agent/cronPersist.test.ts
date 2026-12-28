@@ -24,7 +24,7 @@ function snapshotOf(overrides: Partial<CronJobSnapshot> = {}): CronJobSnapshot {
 }
 
 beforeEach(() => {
-  base = mkdtempSync(join(tmpdir(), 'stepcode-cron-'));
+  base = mkdtempSync(join(tmpdir(), 'xcode-cron-'));
   sessions = new SessionStore(base);
   store = new CronJobStore(sessions);
 });

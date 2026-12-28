@@ -106,9 +106,9 @@ describe('capToolResult 溢出落盘', () => {
   beforeEach(() => {
     cwd = mkdtempSync(join(tmpdir(), 'sc-capspill-'));
     fakeHome = mkdtempSync(join(tmpdir(), 'sc-capspill-home-'));
-    previousTestHome = process.env.STEP_CODE_TEST_HOME;
+    previousTestHome = process.env.X_CODE_TEST_HOME;
     previousOutputOverride = process.env[TOOL_OUTPUT_DIR_ENV];
-    process.env.STEP_CODE_TEST_HOME = fakeHome;
+    process.env.X_CODE_TEST_HOME = fakeHome;
     delete process.env[TOOL_OUTPUT_DIR_ENV];
     store = createSpillStore({ cwd, sessionId: 'sess-a' });
   });
@@ -116,8 +116,8 @@ describe('capToolResult 溢出落盘', () => {
   afterEach(() => {
     rmSync(cwd, { recursive: true, force: true });
     rmSync(fakeHome, { recursive: true, force: true });
-    if (previousTestHome === undefined) delete process.env.STEP_CODE_TEST_HOME;
-    else process.env.STEP_CODE_TEST_HOME = previousTestHome;
+    if (previousTestHome === undefined) delete process.env.X_CODE_TEST_HOME;
+    else process.env.X_CODE_TEST_HOME = previousTestHome;
     if (previousOutputOverride === undefined) delete process.env[TOOL_OUTPUT_DIR_ENV];
     else process.env[TOOL_OUTPUT_DIR_ENV] = previousOutputOverride;
   });

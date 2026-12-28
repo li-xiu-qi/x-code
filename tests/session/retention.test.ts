@@ -37,7 +37,7 @@ function makeSession(bucket: string, id: string, at: Date, withTasks = true): st
 }
 
 beforeEach(() => {
-  base = mkdtempSync(join(tmpdir(), 'stepcode-retention-'));
+  base = mkdtempSync(join(tmpdir(), 'xcode-retention-'));
 });
 
 afterEach(() => {
@@ -119,12 +119,12 @@ describe('pruneOldSessions', () => {
 describe('retentionDaysFromEnv', () => {
   it('默认值与合法覆盖值', () => {
     expect(retentionDaysFromEnv({})).toBe(DEFAULT_RETENTION_DAYS);
-    expect(retentionDaysFromEnv({ STEP_CODE_SESSION_RETENTION_DAYS: '30' })).toBe(30);
+    expect(retentionDaysFromEnv({ X_CODE_SESSION_RETENTION_DAYS: '30' })).toBe(30);
   });
 
   it('零表示关闭，非法值与负数回退默认值', () => {
-    expect(retentionDaysFromEnv({ STEP_CODE_SESSION_RETENTION_DAYS: '0' })).toBe(0);
-    expect(retentionDaysFromEnv({ STEP_CODE_SESSION_RETENTION_DAYS: 'abc' })).toBe(DEFAULT_RETENTION_DAYS);
-    expect(retentionDaysFromEnv({ STEP_CODE_SESSION_RETENTION_DAYS: '-3' })).toBe(DEFAULT_RETENTION_DAYS);
+    expect(retentionDaysFromEnv({ X_CODE_SESSION_RETENTION_DAYS: '0' })).toBe(0);
+    expect(retentionDaysFromEnv({ X_CODE_SESSION_RETENTION_DAYS: 'abc' })).toBe(DEFAULT_RETENTION_DAYS);
+    expect(retentionDaysFromEnv({ X_CODE_SESSION_RETENTION_DAYS: '-3' })).toBe(DEFAULT_RETENTION_DAYS);
   });
 });

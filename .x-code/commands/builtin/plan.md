@@ -14,7 +14,7 @@ allowedTools:
   - ask_user
 model: reasoning-heavy
 output: file
-outputPath: .step-code/plans/{date}-{slug}.md
+outputPath: .x-code/plans/{date}-{slug}.md
 priority: 100
 ---
 

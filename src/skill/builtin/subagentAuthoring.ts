@@ -1,22 +1,22 @@
 import type { SkillDefinition } from '../registry.js';
 
 /**
- * 内置 skill「subagent-authoring」：怎么写 .step-code/agents/*.md 子 agent 模板。
+ * 内置 skill「subagent-authoring」：怎么写 .x-code/agents/*.md 子 agent 模板。
  *
- * 与 team.ts / updateConfig.ts / stepCode.ts 同风格：正文内嵌模板字符串。
+ * 与 team.ts / updateConfig.ts / xCode.ts 同风格：正文内嵌模板字符串。
  * 正文内不使用反引号与 ${ 序列。
  */
 const SUBAGENT_AUTHORING_BODY = `# subagent-authoring：写子 agent 模板
 
-当你要新建或修改 .step-code/agents/ 下的 *.md 子 agent 模板时，以本 skill 为事实源。
+当你要新建或修改 .x-code/agents/ 下的 *.md 子 agent 模板时，以本 skill 为事实源。
 **先读完再动手**，不要凭印象写 frontmatter。
 
 ---
 
 ## 一、文件放哪、怎么被发现
 
-- .step-code/agents/*.md  —— 项目级（当前工作目录）
-- ~/.step-code/agents/*.md —— 用户级
+- .x-code/agents/*.md  —— 项目级（当前工作目录）
+- ~/.x-code/agents/*.md —— 用户级
 
 每个 .md 文件是一个模板。**文件名就是角色名**（frontmatter 没写 name 时）；写了 name 则以 name 为准。
 
@@ -123,7 +123,7 @@ standby: true：跑完进待命，30 分钟无活动自动归档。待命期间�
 
 ## 七、数量与可见性控制
 
-主控能看到的子 agent 清单有预算上限（subagentListing 字节数），超出自动截断并提示去 .step-code/agents/ 按需读取。所以：
+主控能看到的子 agent 清单有预算上限（subagentListing 字节数），超出自动截断并提示去 .x-code/agents/ 按需读取。所以：
 
 - **角色数量控制在 10 个以内**。超过之后主控选型准确率下降，且清单截断会让后面的角色完全不可见
 - **description 写短**。一句话说清「是什么 + 何时用」，不要写段落
@@ -133,7 +133,7 @@ standby: true：跑完进待命，30 分钟无活动自动归档。待命期间�
 
 ## 八、写完怎么验证
 
-1. 在 step-code 里敲 /skill reload 让技能目录重扫（子 agent 模板在回合边界也会自动检测）
+1. 在 x-code 里敲 /skill reload 让技能目录重扫（子 agent 模板在回合边界也会自动检测）
 2. 看 /agents 列表里有没有出现新角色，description 是否如预期
 3. 真派一次看它有没有按边界行事——模板写错的代价很低，改完重启即可
 `;
@@ -144,7 +144,7 @@ standby: true：跑完进待命，30 分钟无活动自动归档。待命期间�
 export const SUBAGENT_AUTHORING_SKILL: SkillDefinition = {
   name: 'subagent-authoring',
   description:
-    '怎么写 .step-code/agents/*.md 子 agent 模板的事实源。覆盖：文件落位与发现规则（文件名即角色名，缺 description 或正文过短整文件跳过）、frontmatter 八个字段全集（description / whenToUse 驼峰与蛇形双写法 / tools 白名单 / model 覆盖 / maxSteps / skills 白名单 / disabledSkills 排除 / standby 待命）、skill 过滤「先排除再启用」的语义与两个字段的选型、模型覆盖三层优先级与 fork 模式下必须同源的硬约束（prompt cache 正确性）、standby 待命机制（30 分钟 TTL、不占并发槽位、何时该用何时不该用）、正文 systemPrompt 的三条写法约束（声明边界不说能力、点名事实源、不复述全局规范）、数量与可见性预算控制（建议 10 个以内、description 一句话、专用角色优于万能角色）、写完如何验证。当需要新建或修改子 agent 模板、判断某能力该配给哪个角色、或排查「模板写了 standby: true 为什么不生效」时，必须先读取本 skill。',
+    '怎么写 .x-code/agents/*.md 子 agent 模板的事实源。覆盖：文件落位与发现规则（文件名即角色名，缺 description 或正文过短整文件跳过）、frontmatter 八个字段全集（description / whenToUse 驼峰与蛇形双写法 / tools 白名单 / model 覆盖 / maxSteps / skills 白名单 / disabledSkills 排除 / standby 待命）、skill 过滤「先排除再启用」的语义与两个字段的选型、模型覆盖三层优先级与 fork 模式下必须同源的硬约束（prompt cache 正确性）、standby 待命机制（30 分钟 TTL、不占并发槽位、何时该用何时不该用）、正文 systemPrompt 的三条写法约束（声明边界不说能力、点名事实源、不复述全局规范）、数量与可见性预算控制（建议 10 个以内、description 一句话、专用角色优于万能角色）、写完如何验证。当需要新建或修改子 agent 模板、判断某能力该配给哪个角色、或排查「模板写了 standby: true 为什么不生效」时，必须先读取本 skill。',
   content: SUBAGENT_AUTHORING_BODY,
   dir: 'builtin://subagent-authoring',
   source: 'builtin',

@@ -78,7 +78,7 @@ describe('NODE_ENV 分流的加载结构约束', () => {
     const src = read('src/main.ts');
     const earlyReturn = src.indexOf('if (currentHeapMB >= TARGET_HEAP_MB * 0.9)');
     const restore = src.indexOf('heap.restoreOriginalNodeOptions(originalNodeOptions)');
-    const clearMarker = src.indexOf("delete process.env.STEP_CODE_HEAP_REEXEC;");
+    const clearMarker = src.indexOf("delete process.env.X_CODE_HEAP_REEXEC;");
     expect(earlyReturn).toBeGreaterThanOrEqual(0);
     expect(restore).toBeGreaterThanOrEqual(0);
     expect(clearMarker).toBeGreaterThanOrEqual(0);
@@ -88,7 +88,7 @@ describe('NODE_ENV 分流的加载结构约束', () => {
 
   it('re-exec 的堆参数只走 NODE_OPTIONS，不进 argv', () => {
     // 2026-10-28 实测：SEA 二进制把 exe 后的所有标志当应用参数，Node 启动期参数
-    // 一个都不认。`step.exe --max-old-space-size=64 --version` 的堆上限纹丝不动
+    // 一个都不认。`x-code.exe --max-old-space-size=64 --version` 的堆上限纹丝不动
     // （仍 4192MB）、退出码 0、零报错——完全静默失效。同一参数放进 NODE_OPTIONS
     // 立刻生效。所以 argv 里出现 --max-old-space-size 就是回归。
     const src = stripComments(read('src/main.ts'));
@@ -150,10 +150,10 @@ describe('NODE_ENV 分流的加载结构约束', () => {
   // 运行时直接 SyntaxError，而 build 阶段一声不响（是它自己生成的）。
   //
   // 用 skipIf 而不是「产物不存在就静默 return」：后者会把「没检查」伪装成「检查通过」。
-  it.skipIf(!existsSync(join(repoRoot, 'dist-bundle/step.mjs')))(
+  it.skipIf(!existsSync(join(repoRoot, 'dist-bundle/x-code.bundle.mjs')))(
     'bundle 产物里 NODE_ENV 赋值仍是合法左值（守 esbuild define 行为变化）',
     () => {
-      const src = readFileSync(join(repoRoot, 'dist-bundle/step.mjs'), 'utf8');
+      const src = readFileSync(join(repoRoot, 'dist-bundle/x-code.bundle.mjs'), 'utf8');
       // 赋值语句必须还在，且左侧仍是成员表达式而非被折叠的字符串字面量
       expect(src).toMatch(/process\.env\.NODE_ENV\s*\?\?=/);
       expect(src).not.toMatch(/["']production["']\s*\?\?=/);

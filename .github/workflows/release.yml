@@ -45,13 +45,13 @@ jobs:
         include:
           - os: windows-latest
             target: win32-x64
-            asset: step-code-win32-x64.exe
+            asset: x-code-win32-x64.exe
           - os: macos-latest
             target: darwin-arm64
-            asset: step-code-darwin-arm64
+            asset: x-code-darwin-arm64
           - os: ubuntu-latest
             target: linux-x64
-            asset: step-code-linux-x64
+            asset: x-code-linux-x64
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -121,15 +121,15 @@ jobs:
           node scripts/check-release.mjs --tarball "${PKG}-${VER}.tgz"
 
       # 额外复制一份不带版本号的固定名资产，让
-      # releases/latest/download/step-code.tgz 成为永久安装链接，
+      # releases/latest/download/x-code.tgz 成为永久安装链接，
       # 文档与安装脚本不必随版本号逐个更新。
       - name: Stable-name copy for latest/download permalink
         run: |
           PKG="$(node -p "require('./package.json').name")"
           VER="$(node -p "require('./package.json').version")"
           TGZ="${PKG}-${VER}.tgz"
-          cp "$TGZ" step-code.tgz
-          sha256sum step-code.tgz > step-code.tgz.sha256
+          cp "$TGZ" x-code.tgz
+          sha256sum x-code.tgz > x-code.tgz.sha256
 
       # 装一遍自己打出来的包：tarball 里缺 dist/ 或 bin 指向错误都会在这里暴露
       - name: Verify tarball installs
@@ -165,7 +165,7 @@ jobs:
           TAG: ${{ github.ref_name }}
           REPO: ${{ github.repository }}
         run: |
-          TGZ="$(find artifacts -maxdepth 1 -name '*.tgz' ! -name 'step-code.tgz' -printf '%f\n' | head -n 1)"
+          TGZ="$(find artifacts -maxdepth 1 -name '*.tgz' ! -name 'x-code.tgz' -printf '%f\n' | head -n 1)"
           cat > notes.md <<EOF
           ## 安装
 
@@ -175,9 +175,9 @@ jobs:
 
           | 平台 | 产物 |
           |------|------|
-          | Windows x64 | \`step-code-win32-x64.exe\` |
-          | macOS Apple Silicon | \`step-code-darwin-arm64\` |
-          | Linux x64 | \`step-code-linux-x64\` |
+          | Windows x64 | \`x-code-win32-x64.exe\` |
+          | macOS Apple Silicon | \`x-code-darwin-arm64\` |
+          | Linux x64 | \`x-code-linux-x64\` |
 
           每个产物附带同名 \`.sha256\` 校验文件。macOS 与 Linux 产物下载后需要 \`chmod +x\`。
 
@@ -185,7 +185,7 @@ jobs:
 
           \`\`\`bash
           # latest/download 永久链接：始终装最新 Release 的 tarball，不随版本号失效
-          npm i -g https://github.com/${REPO}/releases/latest/download/step-code.tgz
+          npm i -g https://github.com/${REPO}/releases/latest/download/x-code.tgz
 
           # 或锁定本次发布的 tarball
           npm i -g https://github.com/${REPO}/releases/download/${TAG}/${TGZ}

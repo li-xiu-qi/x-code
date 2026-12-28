@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { startAcpServer } from '../../src/acp/server.js';
 import type { AcpRuntime } from '../../src/acp/compose.js';
-import type { StepCodeConfig } from '../../src/config/config.js';
+import type { XCodeConfig } from '../../src/config/config.js';
 import type { ChatProvider } from '../../src/provider/types.js';
 
 interface RunningServer {
@@ -53,7 +53,7 @@ function startServer(failOutputWrite?: string): RunningServer {
   process.on('uncaughtException', onUncaught);
 
   const done = startAcpServer(
-    { config: {} as StepCodeConfig, cwd, provider: {} as ChatProvider, runtime },
+    { config: {} as XCodeConfig, cwd, provider: {} as ChatProvider, runtime },
     { input, output },
   );
   const h: RunningServer = { input, output, closeSpy, done, onUncaught };

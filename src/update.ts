@@ -3,8 +3,8 @@
  *
  * 分发源：GitHub Releases（li-xiu-qi/x-code）。
  * .github/workflows/release.yml 打 tag 时上传三平台 SEA 可执行文件 + 同名 .sha256，
- * 资产名固定：step-code-win32-x64.exe / step-code-darwin-arm64 / step-code-linux-x64。
- * 另有 step-code.tgz（npm 固定名 tarball）与 step-code-community-<ver>.tgz，本模块不消费。
+ * 资产名固定：x-code-win32-x64.exe / x-code-darwin-arm64 / x-code-linux-x64。
+ * 另有 x-code.tgz（npm 固定名 tarball）与 x-code-<ver>.tgz，本模块不消费。
  *
  * 设计取舍（自更新机制按社区版自身情况做减法）：
  * - 上游自更新走自有静态 bucket（latest.json + manifest.json + install 脚本）；社区版无此基础设施，
@@ -14,7 +14,7 @@
  *   两个并发 update 会互相覆盖 .new，但校验/smoke/替换各自原子，最坏结果是一次失败的替换提示。
  * - 上游有 windows-self-update quarantine（原生 addon 换版本时被 exe 锁）；社区版纯 JS/wasm，
  *   无原生依赖，替换只需换单个 exe。
- * - 双形态判定：process.execPath 的 basename 是 step/step.exe → SEA 单文件；否则（node 跑
+ * - 双形态判定：process.execPath 的 basename 是 step/x-code.exe → SEA 单文件；否则（node 跑
  *   dist/main.js，pnpm link / npm 全局 / 源码直跑）→ 源码形态，自更新提示 git pull + build，
  *   不做二进制替换。
  *
@@ -34,14 +34,14 @@ export const DEFAULT_UPDATE_REPO = 'li-xiu-qi/x-code';
 /** 沿用既有 state 文件名约定，与生态内其他 CLI 的更新记忆文件可互认。 */
 export const UPDATE_STATE_FILE = 'tui-update-state.json';
 
-const DISABLE_UPDATE_ENV_NAMES = ['STEPCODE_DISABLE_UPDATE_CHECK', 'STEPCODE_DISABLE_TUI_UPDATE_CHECK'] as const;
-const FORCE_UPDATE_ENV_NAMES = ['STEPCODE_ENABLE_UPDATE_CHECK', 'STEPCODE_ENABLE_TUI_UPDATE_CHECK'] as const;
+const DISABLE_UPDATE_ENV_NAMES = ['X_CODE_DISABLE_UPDATE_CHECK', 'X_CODE_DISABLE_TUI_UPDATE_CHECK'] as const;
+const FORCE_UPDATE_ENV_NAMES = ['X_CODE_ENABLE_UPDATE_CHECK', 'X_CODE_ENABLE_TUI_UPDATE_CHECK'] as const;
 
 const UPDATE_CHECK_TIMEOUT_MS = 1_500;
 const UPDATE_INSTALL_TIMEOUT_MS = 120_000;
 const SMOKE_TIMEOUT_MS = 15_000;
 
-const SEA_BIN_NAMES = ['x-code', 'x-code.exe', 'xcode', 'xcode.exe', 'step', 'step.exe'] as const;
+const SEA_BIN_NAMES = ['x-code', 'x-code.exe', 'xcode', 'xcode.exe', 'step', 'x-code.exe'] as const;
 
 interface ReleaseAsset {
   name: string;
@@ -65,7 +65,7 @@ export interface UpdateCheckInput {
   executablePath?: string;
   /** 强制检查：绕过环境变量禁用与启动频率节流 */
   force?: boolean;
-  /** state 文件根目录（默认 ~/.step-code） */
+  /** state 文件根目录（默认 ~/.x-code） */
   storageRootDir?: string;
 }
 
@@ -136,27 +136,27 @@ export function compareReleaseVersions(left: string, right: string): number {
 // 形态判定与路径
 // ---------------------------------------------------------------------------
 
-/** 当前进程是否 SEA 单文件形态（execPath 本身是 x-code/xcode 或旧名 step/step.exe）。 */
+/** 当前进程是否 SEA 单文件形态（execPath 本身是 x-code/xcode 或旧名 step/x-code.exe）。 */
 export function isSeaInstallation(execPath: string = process.execPath): boolean {
   const name = basename(execPath).toLowerCase();
   return (SEA_BIN_NAMES as readonly string[]).includes(name);
 }
 
 /** SEA 形态下返回可执行文件绝对路径；源码/link 形态返回 undefined。 */
-export function resolveStepExecutablePath(env: NodeJS.ProcessEnv = process.env): string | undefined {
-  const override = env.STEPCODE_BINARY_PATH?.trim();
+export function resolveXCodeExecutablePath(env: NodeJS.ProcessEnv = process.env): string | undefined {
+  const override = env.X_CODE_BINARY_PATH?.trim();
   if (override) return resolve(override);
   if (isSeaInstallation(process.execPath)) return resolve(process.execPath);
   return undefined;
 }
 
-/** state 文件路径：~/.step-code/tui-update-state.json（可注入 storageRootDir 供测试）。 */
+/** state 文件路径：~/.x-code/tui-update-state.json（可注入 storageRootDir 供测试）。 */
 export function resolveUpdateStatePath(storageRootDir: string): string {
   return join(storageRootDir, UPDATE_STATE_FILE);
 }
 
 export function defaultStorageRootDir(): string {
-  return join(homedir(), '.step-code');
+  return join(homedir(), '.x-code');
 }
 
 /** 读取已压制（提示过/跳过）的版本；文件缺失或损坏返回 undefined。 */
@@ -195,7 +195,7 @@ export function resolvePlatformAssetName(platform: NodeJS.Platform = process.pla
           ? 'linux-x64'
           : undefined;
   if (target === undefined) return undefined;
-  return `step-code-${target}${platform === 'win32' ? '.exe' : ''}`;
+  return `x-code-${target}${platform === 'win32' ? '.exe' : ''}`;
 }
 
 // ---------------------------------------------------------------------------
@@ -272,7 +272,7 @@ export async function checkForUpdate(input: UpdateCheckInput = {}): Promise<Upda
   const current = normalizeReleaseVersion(VERSION);
   if (current === null) return { status: 'error', currentVersion: '', message: '无法解析当前版本号' };
 
-  const executablePath = input.executablePath ?? resolveStepExecutablePath(env);
+  const executablePath = input.executablePath ?? resolveXCodeExecutablePath(env);
   if (executablePath === undefined) {
     return {
       status: 'source-install',
@@ -313,7 +313,7 @@ export async function runUpdateCommand(input: UpdateCommandInput = {}): Promise<
     return { status: 'error', message: `无法解析当前版本号 ${currentVersion}` };
   }
 
-  const executablePath = input.executablePath ?? resolveStepExecutablePath(env);
+  const executablePath = input.executablePath ?? resolveXCodeExecutablePath(env);
   if (executablePath === undefined) {
     return {
       status: 'source-install',
@@ -464,7 +464,7 @@ async function replaceAndRelaunch(
 }
 
 /**
- * Windows 替换：spawn 一个 detach 的 PowerShell 辅助进程（不加载也不锁 step.exe），
+ * Windows 替换：spawn 一个 detach 的 PowerShell 辅助进程（不加载也不锁 x-code.exe），
  * 旧进程正常退出后由它执行 Move-Item 替换 + Start-Process 重启。
  * 旧进程在目录外面当协调者，不需要杀自己——SEA 自更新的核心优势。
  */
@@ -528,7 +528,7 @@ async function relaunchAsChild(binaryPath: string, argv: readonly string[]): Pro
 export async function maybeNotifyUpdateOnStart(input: UpdateCheckInput = {}): Promise<void> {
   const env = input.env ?? process.env;
   // 非 SEA 形态（源码/link）或明确禁用 → 不检查
-  if (resolveStepExecutablePath(env) === undefined) return;
+  if (resolveXCodeExecutablePath(env) === undefined) return;
   if (!isUpdateCheckEnabled(env, false)) return;
   try {
     const result = await checkForUpdate({ ...input, force: false });

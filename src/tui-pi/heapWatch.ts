@@ -38,7 +38,7 @@ const CRITICAL_RATIO = 0.92;
  * 从环境变量读一个 0..1 的比例，非法值忽略。
  *
  * 开这三个口子有两个用处：真机验证时能把阈值压到必然触发；用户怀疑内存问题时能主动收紧
- * 监控（`STEP_CODE_HEAP_WARN_RATIO=0.3 STEP_CODE_HEAP_CHECK_MS=5000`），不必等默认的
+ * 监控（`X_CODE_HEAP_WARN_RATIO=0.3 X_CODE_HEAP_CHECK_MS=5000`），不必等默认的
  * 60% 水位才拿到线索。
  */
 function envRatio(name: string): number | undefined {
@@ -101,10 +101,10 @@ export function checkHeapOnce(
   const { used, limit } = read();
   if (limit <= 0) return { warned: false };
   const ratio = used / limit;
-  const warnAt = opts.warnRatio ?? envRatio('STEP_CODE_HEAP_WARN_RATIO') ?? WARN_RATIO;
-  const dumpAt = opts.dumpRatio ?? envRatio('STEP_CODE_HEAP_DUMP_RATIO') ?? DUMP_RATIO;
+  const warnAt = opts.warnRatio ?? envRatio('X_CODE_HEAP_WARN_RATIO') ?? WARN_RATIO;
+  const dumpAt = opts.dumpRatio ?? envRatio('X_CODE_HEAP_DUMP_RATIO') ?? DUMP_RATIO;
   const mb = (b: number): string => (b / 1024 / 1024).toFixed(0);
-  const criticalAt = opts.criticalRatio ?? envRatio('STEP_CODE_HEAP_CRITICAL_RATIO') ?? CRITICAL_RATIO;
+  const criticalAt = opts.criticalRatio ?? envRatio('X_CODE_HEAP_CRITICAL_RATIO') ?? CRITICAL_RATIO;
   const out: { warned: boolean; dumpedTo?: string; critical?: boolean } = { warned: false };
 
   // 致命水位优先于 dump：再写一份几百 MB 的 snapshot 只会把进程更快推过上限。
@@ -164,7 +164,7 @@ export function startHeapWatch(opts: HeapWatchOptions): () => void {
     } catch {
       // 看护自身出错不能影响主流程
     }
-  }, opts.intervalMs ?? envInt('STEP_CODE_HEAP_CHECK_MS') ?? CHECK_INTERVAL_MS);
+  }, opts.intervalMs ?? envInt('X_CODE_HEAP_CHECK_MS') ?? CHECK_INTERVAL_MS);
   // 不 ref 事件循环：看护不该让进程多活一秒
   timer.unref?.();
   return () => clearInterval(timer);

@@ -1,16 +1,16 @@
 import type Anthropic from '@anthropic-ai/sdk';
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import type { StepCodeConfig } from '../../src/config/config.js';
+import type { XCodeConfig } from '../../src/config/config.js';
 import { countContextTokens, stepTokenCountUrl, supportsOpenAITokenCount, supportsStepTokenCount } from '../../src/provider/tokenCount.js';
 
-function config(overrides: Partial<StepCodeConfig> = {}): StepCodeConfig {
+function config(overrides: Partial<XCodeConfig> = {}): XCodeConfig {
   return {
     provider: 'stepfun',
     apiKey: 'test-key',
     baseUrl: 'https://api.stepfun.com',
     model: 'step-3.7-flash',
     ...overrides,
-  } as StepCodeConfig;
+  } as XCodeConfig;
 }
 
 const tools: Anthropic.Tool[] = [{ name: 'read', description: 'read file', input_schema: { type: 'object' } }];

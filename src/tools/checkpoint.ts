@@ -5,7 +5,7 @@ import { join } from 'node:path';
 
 /**
  * 文件级 checkpoint：edit_file / write_file 写文件前，把目标文件的原始内容备份到
- * `~/.step-code/checkpoints/<cwdHash>/<fileHash>.json`，供 /restore 一键回滚。
+ * `~/.x-code/checkpoints/<cwdHash>/<fileHash>.json`，供 /restore 一键回滚。
  *
  * 与对话级 undo（backtrack，只回退对话历史、明确「代码改动不受影响」）互补——
  * 这条补的是「工具改的文件能撤回」的另一半。
@@ -44,12 +44,12 @@ function fileHash(absPath: string): string {
 }
 
 function homeBase(): string {
-  // 测试注入：STEP_CODE_TEST_HOME 覆盖 home，避免测试写真实 ~/.step-code/checkpoints
-  return process.env.STEP_CODE_TEST_HOME ?? homedir();
+  // 测试注入：X_CODE_TEST_HOME 覆盖 home，避免测试写真实 ~/.x-code/checkpoints
+  return process.env.X_CODE_TEST_HOME ?? homedir();
 }
 
 function checkpointDir(cwd: string): string {
-  return join(homeBase(), '.step-code', 'checkpoints', cwdHash(cwd));
+  return join(homeBase(), '.x-code', 'checkpoints', cwdHash(cwd));
 }
 
 function checkpointFile(cwd: string, absPath: string): string {

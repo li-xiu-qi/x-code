@@ -104,7 +104,7 @@ describe('回执链路端到端', () => {
   const tmpDirs: string[] = [];
   afterEach(() => { while (tmpDirs.length > 0) rmSync(tmpDirs.pop()!, { recursive: true, force: true }); });
   const mkq = (): SessionQueueStore => {
-    const dir = mkdtempSync(join(tmpdir(), 'stepcode-receipt-'));
+    const dir = mkdtempSync(join(tmpdir(), 'xcode-receipt-'));
     tmpDirs.push(dir);
     return new SessionQueueStore(dir);
   };

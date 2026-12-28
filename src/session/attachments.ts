@@ -46,7 +46,7 @@ export class AttachmentStore {
   private readonly baseDir: string;
 
   constructor(baseDir?: string) {
-    this.baseDir = baseDir ?? join(homedir(), '.step-code', 'sessions');
+    this.baseDir = baseDir ?? join(homedir(), '.x-code', 'sessions');
   }
 
   private dirFor(cwd: string): string {

@@ -389,7 +389,7 @@ export class BackgroundManager {
         buf = buf.subarray(buf.length - keep);
         task.outputTruncated = true;
         const note = Buffer.from(
-          `\n[... step-code 滚动截断：单批输出超保留量，仅留尾部 ${keep} 字节 ...]\n`,
+          `\n[... x-code 滚动截断：单批输出超保留量，仅留尾部 ${keep} 字节 ...]\n`,
           'utf8',
         );
         buf = Buffer.concat([note, buf]);
@@ -404,7 +404,7 @@ export class BackgroundManager {
         }
         const tail = existing.subarray(Math.max(0, existing.length - keep));
         const marker =
-          `\n[... step-code 滚动截断：已省略前 ${(task.outputTotalBytes ?? 0) - tail.length} 字节` +
+          `\n[... x-code 滚动截断：已省略前 ${(task.outputTotalBytes ?? 0) - tail.length} 字节` +
           `（总产出 ${task.outputTotalBytes} 字节）。单任务 output.log 上限 ${max} 字节，` +
           `防失控进程写满磁盘；需完整输出请让命令自行重定向到文件 ...]\n`;
         writeFileSync(task.outputPath, Buffer.concat([Buffer.from(marker, 'utf8'), tail]));
@@ -564,7 +564,7 @@ export class BackgroundManager {
     opts?: MonitorStartOpts,
   ): string {
     if (shellCmd === '') {
-      throw new Error('无可用 shell 解释器，无法启动后台命令（Windows 上请安装 Git Bash 或设置 STEP_SHELL_PATH）。');
+      throw new Error('无可用 shell 解释器，无法启动后台命令（Windows 上请安装 Git Bash 或设置 X_CODE_SHELL_PATH）。');
     }
     if (this.activeCount() >= this.maxRunning) {
       throw new Error(`后台任务已达上限（${this.maxRunning}），请先等待或停止部分任务。`);

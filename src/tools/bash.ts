@@ -363,7 +363,7 @@ export const bashTool: ToolDef<z.infer<typeof schema>> = {
     const shell = resolveShell();
     if (shell.family === 'none') {
       return fail(
-        'Windows 上未找到可用的 shell 解释器（Git Bash / WSL / busybox / PowerShell 都没有），无法执行命令。请安装 Git for Windows（提供 Git Bash），或把 bash.exe 绝对路径设到环境变量 STEP_SHELL_PATH。',
+        'Windows 上未找到可用的 shell 解释器（Git Bash / WSL / busybox / PowerShell 都没有），无法执行命令。请安装 Git for Windows（提供 Git Bash），或把 bash.exe 绝对路径设到环境变量 X_CODE_SHELL_PATH。',
       );
     }
     const prepared = prepareCommand(input.command, shell, ctx.cwd);

@@ -24,7 +24,7 @@ let home: string;
 let cwd: string;
 
 beforeEach(() => {
-  base = mkdtempSync(join(tmpdir(), 'stepcode-mem-'));
+  base = mkdtempSync(join(tmpdir(), 'xcode-mem-'));
   home = join(base, 'home');
   cwd = join(base, 'proj');
   mkdirSync(home, { recursive: true });
@@ -47,11 +47,11 @@ function writeMemory(root: string, rel: string, title: string, body: string, fie
 }
 
 function globalRoot(): string {
-  return join(home, '.step-code', 'memory');
+  return join(home, '.x-code', 'memory');
 }
 
 function projectRoot(): string {
-  return join(cwd, '.step-code', 'memory');
+  return join(cwd, '.x-code', 'memory');
 }
 
 describe('parseMemoryFile', () => {
@@ -212,7 +212,7 @@ describe('formatMemoryEntryLine / measureMemoryIndex', () => {
     topic: '提交风格',
     summary: '中文 subject 带根因',
     relPath: 'preferences/commit.md',
-    absPath: '/home/.step-code/memory/preferences/commit.md',
+    absPath: '/home/.x-code/memory/preferences/commit.md',
     occurrences: 2,
     version: 2,
     updatedAt: '2026-08-10T11:20:00+08:00',

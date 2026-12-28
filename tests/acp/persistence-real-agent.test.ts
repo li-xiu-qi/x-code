@@ -77,7 +77,7 @@ it('stores the actual agent final message once and can resume it after restart',
     expect((await wait(3)).result.sessionId).toBeUndefined();
     send(4, 'session/prompt', {
       sessionId: id, prompt: [{ type: 'text', text: '明天9点提醒我开会，这句话怎么翻译？' }],
-      _meta: { stepCodeHostWork: true },
+      _meta: { xCodeHostWork: true },
     });
     expect((await wait(4)).result.stopReason).toBe('end_turn');
     expect(histories[1]).toContain('question');
@@ -99,7 +99,7 @@ it('stores the actual agent final message once and can resume it after restart',
 
     send(7, 'session/new', { cwd, systemPrompt: { ...extension('replace'), mode: 'override' } });
     expect((await wait(7)).error.code).toBe(-32602);
-    send(8, '_step-code/session/fork', { cwd, sessionId: id, systemPrompt: extension('forked rule') });
+    send(8, '_x-code/session/fork', { cwd, sessionId: id, systemPrompt: extension('forked rule') });
     const forked = (await wait(8)).result.sessionId;
     expect(forked).not.toBe(id);
     send(9, 'session/prompt', { sessionId: forked, prompt: [{ type: 'text', text: 'fork question' }] });
@@ -141,13 +141,13 @@ it('stores the actual agent final message once and can resume it after restart',
 
     send(12, 'session/prompt', {
       sessionId: id, prompt: [{ type: 'text', text: 'scheduled round' }],
-      _meta: { stepCodeScheduledExecution: true, stepCodeHostWork: true },
+      _meta: { xCodeScheduledExecution: true, xCodeHostWork: true },
     });
     expect((await wait(12)).error.code).toBe(-32602);
     scripted.push({ type: 'tool_use', id: 'timer', name: 'cron_list', input: {} });
     send(13, 'session/prompt', {
       sessionId: id, prompt: [{ type: 'text', text: 'scheduled round' }],
-      _meta: { stepCodeScheduledExecution: true },
+      _meta: { xCodeScheduledExecution: true },
     });
     expect((await wait(13)).result.stopReason).toBe('end_turn');
     expect(toolLists.at(-1)?.filter((name) => name.startsWith('cron_') || name === 'create_goal' || name === 'update_goal')).toEqual([]);
@@ -157,7 +157,7 @@ it('stores the actual agent final message once and can resume it after restart',
       .find((block) => block.type === 'tool_result' && block.tool_use_id === 'timer');
     expect(toolResult).toMatchObject({ is_error: true });
 
-    // No stepCodeHostWork extension. The caller must receive the child's answer.
+    // No xCodeHostWork extension. The caller must receive the child's answer.
     scripted.push(
       { type: 'tool_use', id: 'delegate', name: 'spawn_agent', input: {
         description: 'probe', subagent_type: 'explore', prompt: 'return fixture result', run_in_background: false,
@@ -192,7 +192,7 @@ it('stores the actual agent final message once and can resume it after restart',
     await writeList(17, id, todos);
     const readList = (sessionId: string) => new SessionStore(dir).resume(cwd, sessionId)!.session.todos;
     expect(readList(id)).toEqual(todos);
-    send(18, '_step-code/session/fork', { cwd, sessionId: id });
+    send(18, '_x-code/session/fork', { cwd, sessionId: id });
     const branch = (await wait(18)).result.sessionId;
     expect(readList(branch)).toEqual(todos);
     await writeList(19, branch, []);
@@ -204,6 +204,16 @@ it('stores the actual agent final message once and can resume it after restart',
     expect(JSON.stringify(messages.slice(offset))).toContain('publish');
     expect(systems.length).toBe(before);
     expect(readList(id)).toEqual(todos);
+
+    // Drive the normal ACP prompt path across the configured window with a local provider.
+    const start = messages.length;
+    scripted.push({ type: 'text', text: 'handoff '.repeat(150) }, { type: 'text', text: 'done' });
+    send(21, 'session/prompt', { sessionId: id, prompt: [{ type: 'text', text: '大'.repeat(110000) }] });
+    expect((await wait(21)).result.stopReason).toBe('end_turn');
+    const updates = messages.slice(start).map(m => m.params?.update).filter(Boolean);
+    expect(updates.some(u => u.sessionUpdate === 'agent_message_chunk' && /压缩|compact/i.test(u.content.text))).toBe(true);
+    expect(updates.some(u => u.sessionUpdate === 'usage_update' && u.size === 100000)).toBe(true);
+    expect(new SessionStore(dir).resume(cwd, id)!.session.messages.some(m => m.origin.kind === 'compaction_summary')).toBe(true);
 
   } finally { input.destroy(); output.destroy(); rmSync(dir, { recursive: true, force: true }); }
 }, 90_000);

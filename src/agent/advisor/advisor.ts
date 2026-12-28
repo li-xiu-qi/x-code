@@ -5,7 +5,7 @@
  * 最近一轮的 transcript。只在发现具体技术风险时返回建议，否则返回 null（沉默）。
  *
  * 移植自 omp (oh-my-pi) 的 advisor 机制，做了以下简化：
- * - 无 mid-turn 打断（step-code 是同步生成器循环，不跑并行影子进程）
+ * - 无 mid-turn 打断（x-code 是同步生成器循环，不跑并行影子进程）
  * - 无 read/grep/glob 验证工具（advisor 只能看 transcript，不能查文件）
  * - 无 advise 工具注册（advisor 直接返回文本，不走工具通道）
  */

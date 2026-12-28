@@ -56,10 +56,10 @@ describe('update-config skill 防漂移', () => {
 
   it('skill 记录配置相关环境变量', () => {
     for (const env of [
-      'STEP_CODE_API_KEY',
-      'STEP_CODE_PROVIDER',
-      'STEP_CODE_MODEL',
-      'STEP_CODE_BASE_URL',
+      'X_CODE_API_KEY',
+      'X_CODE_PROVIDER',
+      'X_CODE_MODEL',
+      'X_CODE_BASE_URL',
       'ANTHROPIC_API_KEY',
       'OPENAI_API_KEY',
     ]) {

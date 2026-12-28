@@ -29,7 +29,7 @@ priority: 100
    - 用户指定 `--commit` → 跑 `git show <hash>`
 3. **加载审查规则**（按优先级从低到高叠加）：
    - 内置安全规则（见下方「内置规则」）
-   - `.step-code/review/rules/*.md`（按 frontmatter 的 paths 匹配生效）
+   - `.x-code/review/rules/*.md`（按 frontmatter 的 paths 匹配生效）
    - 用户通过参数指定的额外规则文件
 4. **逐文件检查**：对每条变更，对照所有生效的规则逐项检查。
 5. **输出格式**：
@@ -68,7 +68,7 @@ Severity 三级：
 
 ## 规则文件格式
 
-`.step-code/review/rules/*.md` 每个文件是一个规则集：
+`.x-code/review/rules/*.md` 每个文件是一个规则集：
 
 ```yaml
 ---

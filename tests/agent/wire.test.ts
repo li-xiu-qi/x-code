@@ -36,7 +36,7 @@ function imageBlock(msg: Anthropic.MessageParam): Anthropic.ImageBlockParam | un
 }
 
 beforeEach(() => {
-  base = mkdtempSync(join(tmpdir(), 'stepcode-wire-'));
+  base = mkdtempSync(join(tmpdir(), 'xcode-wire-'));
   attachments = new AttachmentStore(base);
 });
 

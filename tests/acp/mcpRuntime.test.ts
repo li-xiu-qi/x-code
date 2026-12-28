@@ -97,7 +97,7 @@ describe('ACP agent 循环（skill + MCP + 白名单）', () => {
       console.warn(`[acp-mcp] dist 未构建，跳过集成测试（npm run build 后重跑）: ${DIST_MAIN}`);
       return;
     }
-    // mock LLM：按工具结果分支（step-code 的 openai 适配器把 tool_result 投影成 role:'tool'）。
+    // mock LLM：按工具结果分支（x-code 的 openai 适配器把 tool_result 投影成 role:'tool'）。
     llm = http.createServer((req, res) => {
       let body = '';
       req.on('data', (c) => (body += c));
@@ -128,7 +128,7 @@ describe('ACP agent 循环（skill + MCP + 白名单）', () => {
     // 工作区：config.toml（白名单含 deferred 的 mcp__fixture__echo，不含 read_file）
     // + mcp.json（夹具 server）+ 项目级 skill。
     ws = mkdtempSync(join(tmpdir(), 'acp-mcp-ws-'));
-    const stepDir = join(ws, '.step-code');
+    const stepDir = join(ws, '.x-code');
     mkdirSync(join(stepDir, 'skills', 'fixture-skill'), { recursive: true });
     writeFileSync(
       join(stepDir, 'config.toml'),
@@ -157,10 +157,10 @@ describe('ACP agent 循环（skill + MCP + 白名单）', () => {
 
     agent = spawn(process.execPath, [DIST_MAIN, '--acp'], {
       cwd: ws,
-      env: { ...process.env, HOME: ws, USERPROFILE: ws, STEP_CODE_API_KEY: 'fixture-key',
+      env: { ...process.env, HOME: ws, USERPROFILE: ws, X_CODE_API_KEY: 'fixture-key',
         // 跳过堆重拉起（2026-10-06 起默认目标 8192MB 触发 re-exec 父子结构）：
         // 单进程路径启动更快、断言时序与旧基线一致（afterAll 的 taskkill /T 虽能整树收尾）。
-        STEP_CODE_MAX_HEAP_MB: '512' },
+        X_CODE_MAX_HEAP_MB: '512' },
       stdio: ['pipe', 'pipe', 'pipe'],
     });
   });

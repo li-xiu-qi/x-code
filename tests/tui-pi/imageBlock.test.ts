@@ -3,7 +3,7 @@
  *
  * 不跑真实终端渲染（那需要在真机看 sixel 画面），钉住可离线验证的部分：
  * 解码器逐像素正确性与失败降级、量化与打包的结构不变量、探测的覆盖逻辑、
- * 组件在两条协议路径下的网格与缓存行为。协议路径用 STEP_CODE_IMAGE_PROTOCOL
+ * 组件在两条协议路径下的网格与缓存行为。协议路径用 X_CODE_IMAGE_PROTOCOL
  * 环境变量强制，不依赖测试机的终端环境。
  */
 import { spawnSync } from 'node:child_process';
@@ -37,7 +37,7 @@ const decoded = (): DecodedImage => decodePNG(Buffer.from(PNG_B64, 'base64'))!;
 const GCR = String.fromCharCode(0x24);
 
 afterEach(() => {
-  delete process.env.STEP_CODE_IMAGE_PROTOCOL;
+  delete process.env.X_CODE_IMAGE_PROTOCOL;
   vi.unstubAllEnvs();
   vi.resetAllMocks();
 });
@@ -280,33 +280,33 @@ describe('encodeSixel', () => {
 describe('detectImageProtocol', () => {
   it('同一个 Windows Terminal 会话只探测一次，显式覆盖仍立即生效', () => {
     vi.stubEnv('WT_SESSION', 'test-image-protocol-session');
-    vi.stubEnv('STEP_CODE_IMAGE_PROTOCOL', undefined);
+    vi.stubEnv('X_CODE_IMAGE_PROTOCOL', undefined);
     vi.mocked(spawnSync).mockReturnValue({
       pid: 1, output: [], stdout: 'Windows Terminal 1.23', stderr: '', status: 0, signal: null,
     });
     expect(detectImageProtocol()).toBe('sixel');
     expect(detectImageProtocol()).toBe('sixel');
     expect(spawnSync).toHaveBeenCalledTimes(1);
-    vi.stubEnv('STEP_CODE_IMAGE_PROTOCOL', 'halfblock');
+    vi.stubEnv('X_CODE_IMAGE_PROTOCOL', 'halfblock');
     expect(detectImageProtocol()).toBe('halfblock');
   });
 
   it('环境变量强制 sixel / halfblock', () => {
-    process.env.STEP_CODE_IMAGE_PROTOCOL = 'sixel';
+    process.env.X_CODE_IMAGE_PROTOCOL = 'sixel';
     expect(detectImageProtocol()).toBe('sixel');
-    process.env.STEP_CODE_IMAGE_PROTOCOL = 'halfblock';
+    process.env.X_CODE_IMAGE_PROTOCOL = 'halfblock';
     expect(detectImageProtocol()).toBe('halfblock');
   });
 
   it('off 等价于 halfblock（不渲染协议序列，只出字符画）', () => {
-    process.env.STEP_CODE_IMAGE_PROTOCOL = 'off';
+    process.env.X_CODE_IMAGE_PROTOCOL = 'off';
     expect(detectImageProtocol()).toBe('halfblock');
   });
 });
 
 describe('ImageBlock', () => {
   it('halfblock 路径：字符网格结构正确', () => {
-    process.env.STEP_CODE_IMAGE_PROTOCOL = 'halfblock';
+    process.env.X_CODE_IMAGE_PROTOCOL = 'halfblock';
     const comp = new ImageBlock(decoded(), 6);
     const lines = comp.render(8);
     expect(lines.length).toBe(3);
@@ -318,7 +318,7 @@ describe('ImageBlock', () => {
   });
 
   it('sixel 路径：每行一条只画自己那段的序列，无 moveUp 前缀（位置无关）', () => {
-    process.env.STEP_CODE_IMAGE_PROTOCOL = 'sixel';
+    process.env.X_CODE_IMAGE_PROTOCOL = 'sixel';
     const comp = new ImageBlock(decoded(), 6);
     const lines = comp.render(62); // 60 列 * 9px = 540px > 8px，不放大
     expect(lines.length).toBeGreaterThanOrEqual(1);
@@ -334,7 +334,7 @@ describe('ImageBlock', () => {
   });
 
   it('多行图：每行各自一条序列（行间无像素依赖，重写一行不影响别行）', () => {
-    process.env.STEP_CODE_IMAGE_PROTOCOL = 'sixel';
+    process.env.X_CODE_IMAGE_PROTOCOL = 'sixel';
     const w = 100;
     const h = 60;
     const rgb = new Uint8Array(w * h * 3);
@@ -357,21 +357,21 @@ describe('ImageBlock', () => {
   });
 
   it('空视口/极端小宽度不抛异常', () => {
-    process.env.STEP_CODE_IMAGE_PROTOCOL = 'halfblock';
+    process.env.X_CODE_IMAGE_PROTOCOL = 'halfblock';
     const comp = new ImageBlock(decoded(), 6);
     expect(() => comp.render(0)).not.toThrow();
     expect(() => comp.render(1)).not.toThrow();
   });
 
   it('同宽度重复 render 返回同一缓存引用', () => {
-    process.env.STEP_CODE_IMAGE_PROTOCOL = 'halfblock';
+    process.env.X_CODE_IMAGE_PROTOCOL = 'halfblock';
     const comp = new ImageBlock(decoded(), 18);
     const first = comp.render(8);
     expect(comp.render(8)).toBe(first);
   });
 
   it('invalidate 后重新计算', () => {
-    process.env.STEP_CODE_IMAGE_PROTOCOL = 'halfblock';
+    process.env.X_CODE_IMAGE_PROTOCOL = 'halfblock';
     const comp = new ImageBlock(decoded(), 6);
     const first = comp.render(8);
     comp.invalidate();

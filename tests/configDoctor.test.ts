@@ -7,7 +7,7 @@ import { runDoctorConfig } from '../src/config/doctor.js';
 let dir: string;
 
 beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), 'stepcode-doctor-'));
+  dir = mkdtempSync(join(tmpdir(), 'xcode-doctor-'));
 });
 
 afterEach(() => {

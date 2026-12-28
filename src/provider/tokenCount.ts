@@ -1,5 +1,5 @@
 import type Anthropic from '@anthropic-ai/sdk';
-import { PROVIDER_PRESETS, type StepCodeConfig } from '../config/config.js';
+import { PROVIDER_PRESETS, type XCodeConfig } from '../config/config.js';
 import { VERSION } from '../version.js';
 import { messagesToOpenAi, toolsToOpenAi } from './openaiCommon.js';
 
@@ -25,7 +25,7 @@ export interface ContextTokenCounts {
 
 /** tokenizer 计数入参：与当轮真实请求同构的 system / tools / messages。 */
 export interface CountContextTokensOptions {
-  config: StepCodeConfig;
+  config: XCodeConfig;
   system: string;
   tools: readonly Anthropic.Tool[];
   messages: readonly Anthropic.MessageParam[];
@@ -38,7 +38,7 @@ const STEP_TOKEN_COUNT_HOSTS = new Set(['api.stepfun.com', 'api.stepfun.ai']);
 /** 单次计数超时。tokenizer 不生成内容，10 秒足够；超时按失败处理并回退本地估算。 */
 const TOKEN_COUNT_TIMEOUT_MS = 10_000;
 
-function protocolOf(config: StepCodeConfig): string {
+function protocolOf(config: XCodeConfig): string {
   return PROVIDER_PRESETS[config.provider]?.protocol ?? 'anthropic';
 }
 
@@ -56,7 +56,7 @@ function hostOf(baseUrl: string): string | null {
  * `openai_responses` 不支持：官方 token-count 契约只覆盖 Messages 与 Chat Completions，
  * Responses 的 input_tokens 语义不同，硬发请求形状会拿到不可比的数量。
  */
-export function supportsStepTokenCount(config: StepCodeConfig): boolean {
+export function supportsStepTokenCount(config: XCodeConfig): boolean {
   const protocol = protocolOf(config);
   if (protocol !== 'anthropic' && protocol !== 'openai') return false;
   const host = hostOf(config.baseUrl);
@@ -64,7 +64,7 @@ export function supportsStepTokenCount(config: StepCodeConfig): boolean {
 }
 
 /** 供测试与诊断复用：按协议推导 token-count 端点。 */
-export function stepTokenCountUrl(config: StepCodeConfig): string {
+export function stepTokenCountUrl(config: XCodeConfig): string {
   const base = config.baseUrl.replace(/\/+$/, '');
   const hasV1 = (() => {
     try {
@@ -89,7 +89,7 @@ export function isOpenAiFamilyModel(model: string): boolean {
 }
 
 /** OpenAI 家族且协议为 openai 时才走本地 GPT tokenizer；Anthropic/Responses 不套用。 */
-export function supportsOpenAITokenCount(config: StepCodeConfig): boolean {
+export function supportsOpenAITokenCount(config: XCodeConfig): boolean {
   return protocolOf(config) === 'openai' && isOpenAiFamilyModel(config.model);
 }
 
@@ -146,7 +146,7 @@ function readPositiveInt(value: unknown): number | null {
 }
 
 async function countOne(
-  config: StepCodeConfig,
+  config: XCodeConfig,
   request: TokenCountRequestBody,
   signal?: AbortSignal,
 ): Promise<number | null> {
@@ -154,8 +154,8 @@ async function countOne(
   const headers: Record<string, string> = {
     'content-type': 'application/json',
     // 自报家门：诚实标识客户端与版本，便于上游识别与归因。
-    'user-agent': `step-code/${VERSION}`,
-    'x-atg-source': 'step-code',
+    'user-agent': `x-code/${VERSION}`,
+    'x-atg-source': 'x-code',
   };
   // 匿名渠道（免鉴权端点）不发凭据；带空值 token 反而可能被上游判 401。
   if (config.anonymous !== true) {

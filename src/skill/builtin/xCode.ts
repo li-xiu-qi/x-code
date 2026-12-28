@@ -1,7 +1,7 @@
 import type { SkillDefinition } from '../registry.js';
 
 /**
- * 内置 skill「step-code」：step-code 自身能力的事实源。
+ * 内置 skill「x-code」：x-code 自身能力的事实源。
  *
  * 与 team.ts / updateConfig.ts 同风格：正文内嵌模板字符串，不读外部 .md。
  * 正文内不使用反引号与 ${ 序列（外层模板字符串冲突 + 占位符展开风险）。
@@ -10,9 +10,9 @@ import type { SkillDefinition } from '../registry.js';
  * 「跑起来之后能干什么」——工具、命令、hooks、动态工作流、会话导航、后台任务。
  * 两者互补不重叠。
  */
-const STEP_CODE_BODY = `# step-code：自身能力地图
+const X_CODE_BODY = `# x-code：自身能力地图
 
-当你需要调用 step-code 提供的工具、建议用户敲某个斜杠命令、或判断该用哪个机制时，
+当你需要调用 x-code 提供的工具、建议用户敲某个斜杠命令、或判断该用哪个机制时，
 以本 skill 为事实源。**遇到不确定的能力先激活本 skill，不要凭印象回答。**
 
 本 skill 只答「有什么、怎么选」。配置项取值见内置的 update-config skill。
@@ -149,11 +149,11 @@ bash 工具的长耗时命令可转后台。模型侧用 task_list / task_output
 /**
  * 内置 skill 定义。
  */
-export const STEP_CODE_SKILL: SkillDefinition = {
-  name: 'step-code',
+export const X_CODE_SKILL: SkillDefinition = {
+  name: 'x-code',
   description:
-    'step-code 自身能力的事实源地图。覆盖：38 个内置工具的分组与选型（文件读写 / 执行 / 联网 / 子 agent / 后台定时 / 交互 / 编排）、37 个斜杠命令及 busy 时的两路分流（即时执行 vs 排队 vs 直接拒绝）、6 个 hook 生命周期事件与 exit code 语义、dynamic_workflow 的原语与反模式（并行必须 parallel 不得顺序 await）、会话导航四原语（spawn / resume / fork / handoff）的选型判据、后台任务通知队列机制。当模型需要调用 step-code 提供的工具、建议用户敲斜杠命令、判断该用哪个机制、或遇到「这个功能怎么没生效」的排查时，必须先读取本 skill。不涉及 config.toml / provider / 别名的取值（那归内置的 update-config skill）。',
-  content: STEP_CODE_BODY,
-  dir: 'builtin://step-code',
+    'x-code 自身能力的事实源地图。覆盖：38 个内置工具的分组与选型（文件读写 / 执行 / 联网 / 子 agent / 后台定时 / 交互 / 编排）、37 个斜杠命令及 busy 时的两路分流（即时执行 vs 排队 vs 直接拒绝）、6 个 hook 生命周期事件与 exit code 语义、dynamic_workflow 的原语与反模式（并行必须 parallel 不得顺序 await）、会话导航四原语（spawn / resume / fork / handoff）的选型判据、后台任务通知队列机制。当模型需要调用 x-code 提供的工具、建议用户敲斜杠命令、判断该用哪个机制、或遇到「这个功能怎么没生效」的排查时，必须先读取本 skill。不涉及 config.toml / provider / 别名的取值（那归内置的 update-config skill）。',
+  content: X_CODE_BODY,
+  dir: 'builtin://x-code',
   source: 'builtin',
 };

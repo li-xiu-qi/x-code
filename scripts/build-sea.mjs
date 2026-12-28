@@ -1,7 +1,7 @@
 /**
  * Node SEA 单文件可执行构建：
- *   dist-bundle/step.mjs → sea-config.json → node --experimental-sea-config 生成 blob
- *   → 复制目标平台 node 二进制作载体 → postject 注入 blob → dist-sea/step-code-<target>[.exe]
+ *   dist-bundle/x-code.bundle.mjs → sea-config.json → node --experimental-sea-config 生成 blob
+ *   → 复制目标平台 node 二进制作载体 → postject 注入 blob → dist-sea/x-code-<target>[.exe]
  * 前置：先跑 npm run build:bundle。产物运行时即载体 node 副本的版本。
  * 参考：Node 官方 Single Executable Applications 流程。
  *
@@ -26,7 +26,7 @@ import AdmZip from 'adm-zip';
 import { inject } from 'postject';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const bundle = join(root, 'dist-bundle/step.mjs');
+const bundle = join(root, 'dist-bundle/x-code.bundle.mjs');
 const outDir = join(root, 'dist-sea');
 
 /** 兜底构建运行时版本：>= 25.7 才支持 ESM SEA。 */
@@ -160,13 +160,13 @@ const { name: target, spec } = resolveTarget();
 const outOverride = process.argv.find((a) => a.startsWith('--out='))?.slice('--out='.length);
 const exeOut = outOverride !== undefined && outOverride !== ''
   ? resolve(root, outOverride)
-  : join(outDir, `step-code-${target}${spec.exeSuffix}`);
+  : join(outDir, `x-code-${target}${spec.exeSuffix}`);
 const blobOut = join(outDir, `sea-prep-${target}.blob`);
 const seaMain = join(outDir, `sea-main-${target}.mjs`);
 const seaConfigPath = join(outDir, `sea-config-${target}.json`);
 
 if (!existsSync(bundle)) {
-  console.error('缺少 dist-bundle/step.mjs，请先执行 npm run build:bundle');
+  console.error('缺少 dist-bundle/x-code.bundle.mjs，请先执行 npm run build:bundle');
   process.exit(1);
 }
 mkdirSync(outDir, { recursive: true });

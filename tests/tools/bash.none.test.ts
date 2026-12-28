@@ -16,11 +16,11 @@ import { BackgroundManager } from '../../src/agent/background/manager.js';
 describe('family=none：无可用 shell 时明确报错（不回退 cmd.exe）', () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it('前台执行：返回 isError 且引导装 Git Bash / 设 STEP_SHELL_PATH', async () => {
+  it('前台执行：返回 isError 且引导装 Git Bash / 设 X_CODE_SHELL_PATH', async () => {
     const r = await bashTool.execute({ command: 'echo hi' }, { cwd: process.cwd() });
     expect(r.isError).toBe(true);
     expect(r.content).toContain('Git for Windows');
-    expect(r.content).toContain('STEP_SHELL_PATH');
+    expect(r.content).toContain('X_CODE_SHELL_PATH');
   });
 
   it('后台执行：同样报错，不真正 spawn 空命令', async () => {

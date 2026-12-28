@@ -16,7 +16,7 @@ let dir: string;
 let tomlPath: string;
 
 beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), 'stepcode-tomlappend-'));
+  dir = mkdtempSync(join(tmpdir(), 'xcode-tomlappend-'));
   tomlPath = join(dir, 'config.toml');
 });
 

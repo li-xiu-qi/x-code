@@ -19,7 +19,7 @@ import { looksBinaryByHead, scanLinesStreaming } from '../../src/tools/grepScan.
 let dir: string;
 
 beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), 'stepcode-grepscan-'));
+  dir = mkdtempSync(join(tmpdir(), 'xcode-grepscan-'));
 });
 afterEach(() => {
   rmSync(dir, { recursive: true, force: true });

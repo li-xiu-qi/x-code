@@ -57,7 +57,7 @@ export function mcpInputSchemaToZod(inputSchema: unknown): z.ZodTypeAny {
 
 /**
  * MCP（Model Context Protocol）接入：连接管理 + list_tools 注册 + call_tool。
- * 配置来源 ~/.step-code/mcp.json 的 mcpServers 表（stdio/http/sse transport）。
+ * 配置来源 ~/.x-code/mcp.json 的 mcpServers 表（stdio/http/sse transport）。
  */
 
 /** MCP transport：stdio 为隐含基线，http/sse 由 ACP/配置显式声明。 */
@@ -171,7 +171,7 @@ export class McpManager {
       return false;
     }
     this.states.set(name, { name, status: 'pending', toolCount: 0 });
-    const client = new Client({ name: 'step-code', version: VERSION });
+    const client = new Client({ name: 'x-code', version: VERSION });
     try {
       const connected = await withTimeout(
         this.connectAndListTools(client, config),

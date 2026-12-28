@@ -14,8 +14,8 @@ beforeEach(() => {
   base = mkdtempSync(join(tmpdir(), 'skill-usage-command-'));
   cwd = join(base, 'project');
   sessionsRoot = join(base, 'sessions');
-  mkdirSync(join(cwd, '.step-code', 'skills', 'alpha'), { recursive: true });
-  writeFileSync(join(cwd, '.step-code', 'skills', 'alpha', 'SKILL.md'), '---\nname: alpha\ndescription: 测试技能\n---\n正文');
+  mkdirSync(join(cwd, '.x-code', 'skills', 'alpha'), { recursive: true });
+  writeFileSync(join(cwd, '.x-code', 'skills', 'alpha', 'SKILL.md'), '---\nname: alpha\ndescription: 测试技能\n---\n正文');
   const bucket = skillActivationBucket(cwd, sessionsRoot);
   mkdirSync(bucket, { recursive: true });
   const message: StoredMessage = {

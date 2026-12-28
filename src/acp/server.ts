@@ -1,13 +1,13 @@
 /**
  * ACP（Agent Client Protocol，Zed 主导的 editor↔agent JSON-RPC stdio 协议）服务端。
  *
- * 让 IDE / 编辑器（Zed、Neovim、JetBrains 等）通过 stdin/stdout 驱动 step-code。
+ * 让 IDE / 编辑器（Zed、Neovim、JetBrains 等）通过 stdin/stdout 驱动 x-code。
  * 协议规范：agentclientprotocol.com。协议字段以官方 @agentclientprotocol/sdk
  * 的形状为准，不自行发明字段名。
  *
  * 支持的方法（client → server）：
  * - initialize: 版本协商 + agentInfo / agentCapabilities
- * - authenticate: 占位（step-code 不做 ACP 层鉴权，直接 resolve）
+ * - authenticate: 占位（x-code 不做 ACP 层鉴权，直接 resolve）
  * - session/new: 创建 agent 会话（接受 mcpServers，见下方 MCP 边界）
  * - session/prompt: 发送任务，跑一轮 agent，流式 session/update 回传
  * - session/cancel（notification）: 取消当前 turn
@@ -16,7 +16,7 @@
  * - session/resume: 从持久化恢复一个历史会话，不回放历史（需注入 SessionStore）
  * - session/load: 从持久化恢复会话，并把历史文本回放入 session/update（需注入 SessionStore）
  * - session/delete: 永久删除持久化会话（需注入 SessionStore）
- * - _step-code/session/fork: 从源会话分叉出可 resume 的新会话（需注入 SessionStore）
+ * - _x-code/session/fork: 从源会话分叉出可 resume 的新会话（需注入 SessionStore）
  * - session/set_config_option: 会话级切换模型（需注入 SessionStore）
  *
  * server → client：
@@ -29,12 +29,12 @@
  *
  * 已知边界（诚实声明，不声明对应 capability）：
  * - fs/read_text_file / fs/write_text_file：未实现。文件改动经 tool_call 的 content
- *   回传给编辑器渲染，step-code 不单独实现这两个方法。
+ *   回传给编辑器渲染，x-code 不单独实现这两个方法。
  * - terminal/* 与 elicitation/*：未实现。shell 仍走本地工具路径，澄清问题通过普通回复。
  * - MCP：session/new、session/load 与 session/resume 的 mcpServers 支持 stdio/http/sse，
  *   按会话前缀连接，session/close
  *   或进程退出时断开；不支持会话创建后热挂新 server，也不支持 type:'acp' 等不稳定
- *   transport（丢弃并写 stderr）。ACP 模式不并入插件贡献的 MCP，只读 ~/.step-code/mcp.json。
+ *   transport（丢弃并写 stderr）。ACP 模式不并入插件贡献的 MCP，只读 ~/.x-code/mcp.json。
  */
 
 import { streamChunks } from './streamChunks.js';
@@ -43,7 +43,7 @@ import { routeId } from '../config/modelRoute.js';
 import { renderTodoList } from '../tools/todoList.js';
 import { randomUUID } from 'node:crypto';
 import { StringDecoder } from 'node:string_decoder';
-import { isThinkingLevelName, supportsThinkingEffort, THINKING_LEVEL_NAMES, type StepCodeConfig, type ThinkingLevelName } from '../config/config.js';
+import { isThinkingLevelName, supportsThinkingEffort, THINKING_LEVEL_NAMES, type XCodeConfig, type ThinkingLevelName } from '../config/config.js';
 import { thinkLevelsOf, thinkStatusLabel, thinkStreamParam } from '../chat/thinkCommand.js';
 import type { ChatProvider } from '../provider/types.js';
 import { isSystemAuthoredUser, stored, type StoredMessage } from '../agent/message.js';
@@ -85,14 +85,14 @@ const nativeMethods = new Map([
   ['thread/read', 'session/load'],
   ['thread/list', 'session/list'],
   ['thread/configure', 'session/set_config_option'],
-  ['thread/compact', '_step-code/session/compact'],
-  ['thread/work', '_step-code/session/work'],
+  ['thread/compact', '_x-code/session/compact'],
+  ['thread/work', '_x-code/session/work'],
   ['turn/start', 'session/prompt'],
-  ['turn/steer', '_step-code/session/steer'],
-  ['turn/pauseForReload', '_step-code/session/pauseForReload'],
+  ['turn/steer', '_x-code/session/steer'],
+  ['turn/pauseForReload', '_x-code/session/pauseForReload'],
 ]);
 
-const privateUpdates = new Set(['step_code_retry', 'step_code_activity', 'step_code_context_compacted']);
+const privateUpdates = new Set(['x_code_retry', 'x_code_activity', 'x_code_context_compacted']);
 
 function readSystemPrompt(value: unknown): string | undefined {
   if (value == null) return undefined;
@@ -219,7 +219,7 @@ class JsonRpcServer {
       }
       const { sessionId, historyRole, ...update } = params;
       if (privateUpdates.has(String(update.sessionUpdate))) {
-        this.write({ jsonrpc: '2.0', method: '_step-code/session/activity', params });
+        this.write({ jsonrpc: '2.0', method: '_x-code/session/activity', params });
         return;
       }
       if (historyRole === 'user') update.sessionUpdate = 'user_message_chunk';
@@ -303,10 +303,10 @@ interface AcpSession {
 
 export interface AcpServerOptions {
   protocol?: 'acp' | 'native';
-  config: StepCodeConfig;
+  config: XCodeConfig;
   cwd: string;
-  provider: ChatProvider | ((config: StepCodeConfig) => Promise<ChatProvider>);
-  resolveModel?: (id?: string) => StepCodeConfig;
+  provider: ChatProvider | ((config: XCodeConfig) => Promise<ChatProvider>);
+  resolveModel?: (id?: string) => XCodeConfig;
   modelOptions?: ReadonlyArray<{ id: string; displayName: string; isDefault: boolean } & ReturnType<typeof acpThinkingEfforts>>;
   model?: string;
   providerName?: string;
@@ -380,7 +380,7 @@ export async function startAcpServer(
       switch (method) {
         case 'initialize': {
           const info = handleInitialize(params, hasStore, opts);
-          return protocol === 'native' ? { ...info, protocol: 'step-code-rpc' } : info;
+          return protocol === 'native' ? { ...info, protocol: 'x-code-rpc' } : info;
         }
         case 'authenticate':
           return {};
@@ -388,7 +388,7 @@ export async function startAcpServer(
           return setupSession(randomUUID(), params, () => handleSessionNew(params, sessions, opts));
         case 'session/prompt':
           return await handleSessionPrompt(params, sessions, server, opts, ensureRuntime);
-        case '_step-code/session/steer': {
+        case '_x-code/session/steer': {
           const steering = sessions.get(sessionId)?.steering;
           if (!steering || steering.turnId !== params.turnId) {
             throw new InvalidParamsError('ACP: the requested turn is no longer accepting guidance');
@@ -399,15 +399,15 @@ export async function startAcpServer(
           steering.queue.push(params.text);
           return {};
         }
-        case '_step-code/session/compact':
+        case '_x-code/session/compact':
           return await handleCompact(sessions.get(sessionId), opts);
-        case '_step-code/session/pauseForReload': {
+        case '_x-code/session/pauseForReload': {
           const turn = sessions.get(sessionId)?.steering;
           if (!turn || turn.turnId !== params.turnId) return { accepted: false };
           turn.pauseRequested = true;
           return { accepted: true };
         }
-        case '_step-code/session/work': {
+        case '_x-code/session/work': {
           const session = sessions.get(sessionId);
           if (!session || !opts.store) throw new InvalidParamsError('ACP: work requires a persisted session');
           if (session.controller && !session.work) return { running: false };
@@ -429,7 +429,7 @@ export async function startAcpServer(
           return setupSession(sessionId, params, () => handleSessionLoad(params, sessions, opts, server));
         case 'session/delete':
           return await handleSessionDelete(params, sessions, opts);
-        case '_step-code/session/fork':
+        case '_x-code/session/fork':
           return await handleSessionFork(params, sessions, opts);
         case 'session/set_config_option':
           return handleSetConfigOption(params, sessions, opts);
@@ -456,7 +456,7 @@ export async function startAcpServer(
     },
   );
 
-  try { process.stderr.write(`[${protocol === 'native' ? 'step-code-rpc' : 'acp'}] server started, protocol v${ACP_PROTOCOL_VERSION}\n`); } catch { /* stderr 已断 */ }
+  try { process.stderr.write(`[${protocol === 'native' ? 'x-code-rpc' : 'acp'}] server started, protocol v${ACP_PROTOCOL_VERSION}\n`); } catch { /* stderr 已断 */ }
 
   return new Promise<void>((resolve) => {
     let shutdownStarted = false;
@@ -525,22 +525,22 @@ function handleInitialize(
       loadSession: hasStore,
       _meta: {
         ...(opts.protocol === 'native' ? {
-          stepCodeSteer: true,
-          stepCodeCompact: true,
-          stepCodePauseForReload: true,
-          ...(hasStore ? { stepCodeWork: true, stepCodeScheduledExecution: true } : {}),
+          xCodeSteer: true,
+          xCodeCompact: true,
+          xCodePauseForReload: true,
+          ...(hasStore ? { xCodeWork: true, xCodeScheduledExecution: true } : {}),
         } : {
-          'step-code/steer': true,
-          'step-code/compact': true,
-          'step-code/pauseForReload': true,
-          'step-code/activity': true,
-          ...(hasStore ? { 'step-code/work': true, 'step-code/fork': true } : {}),
+          'x-code/steer': true,
+          'x-code/compact': true,
+          'x-code/pauseForReload': true,
+          'x-code/activity': true,
+          ...(hasStore ? { 'x-code/work': true, 'x-code/fork': true } : {}),
         }),
-        ...(hasStore ? { stepCodeDurableSessions: true, stepCodeHistoryRoles: true } : {}),
-        ...(opts.sessionStorageIsolated ? { stepCodeIsolatedSessionStorage: true } : {}),
+        ...(hasStore ? { xCodeDurableSessions: true, xCodeHistoryRoles: true } : {}),
+        ...(opts.sessionStorageIsolated ? { xCodeIsolatedSessionStorage: true } : {}),
         xcodePermissionMode: opts.permissionMode ?? 'manual',
         xcodeDefaultWorkMode: defaultWorkMode(opts),
-        stepCodeModels: opts.modelOptions ?? [...models].map(([id, displayName]) => ({ id, displayName, isDefault: id === currentModel })),
+        xCodeModels: opts.modelOptions ?? [...models].map(([id, displayName]) => ({ id, displayName, isDefault: id === currentModel })),
       },
       // MCP 在会话创建或恢复时连接；创建后的活动会话不支持热挂。
       mcpCapabilities: opts.runtime || opts.loadRuntime ? { http: true, sse: true } : {},
@@ -552,7 +552,7 @@ function handleInitialize(
   };
 }
 
-export function acpThinkingEfforts(config: StepCodeConfig): {
+export function acpThinkingEfforts(config: XCodeConfig): {
   supportedEfforts: readonly ThinkingLevelName[];
   defaultEffort: string;
 } {
@@ -569,7 +569,7 @@ function currentMode(session: AcpSession, opts: AcpServerOptions): WorkMode {
   return session.workMode ?? session.data?.workMode ?? defaultWorkMode(opts);
 }
 
-function checkedConfig(session: AcpSession, opts: AcpServerOptions): StepCodeConfig {
+function checkedConfig(session: AcpSession, opts: AcpServerOptions): XCodeConfig {
   if (!opts.resolveModel) return opts.config;
   const model = session.model ?? opts.model ?? opts.config.model;
   const config = opts.resolveModel(model);
@@ -582,7 +582,7 @@ function checkedConfig(session: AcpSession, opts: AcpServerOptions): StepCodeCon
 function sessionConfigOptions(session: AcpSession, opts: AcpServerOptions): Array<Record<string, unknown>> {
   const model = session.model ?? opts.model ?? opts.config.model;
   const models = (opts.modelOptions ?? []).map(({ id, displayName }) => ({ value: id, name: displayName }));
-  let config: StepCodeConfig;
+  let config: XCodeConfig;
   try {
     config = checkedConfig(session, opts);
   } catch {
@@ -1106,8 +1106,12 @@ async function handleCompact(session: AcpSession | undefined, opts: AcpServerOpt
     const selected = session.model ?? opts.model ?? opts.config.model;
     const config = checkedConfig(session, opts);
     const provider = typeof opts.provider === 'function' ? await opts.provider(config) : opts.provider;
-    const messages = await fullCompact(provider, session.messages, 6, undefined, opts.resolveModel ? config.model : selected,
-      undefined, controller.signal, config.compaction.preserveThinking);
+    const { resolveCompactionBinding } = await import('../provider/compaction.js');
+    const binding = resolveCompactionBinding(config);
+    const messages = await fullCompact(binding.provider ?? provider, session.messages, 6, undefined,
+      binding.model ?? (opts.resolveModel ? config.model : selected),
+      { maxTokens: config.compaction.userMessageMaxTokens, headTokens: config.compaction.userMessageHeadTokens },
+      controller.signal, config.compaction.preserveThinking);
     if (messages === session.messages || controller.signal.aborted) return { compacted: false, usage: null };
     opts.store?.appendWire(session.cwd, session.id, [{
       type: 'context.apply_compaction', ts: new Date().toISOString(), messages,
@@ -1135,23 +1139,23 @@ async function handleSessionPrompt(
   if (session.controller !== null) throw new Error(`ACP: session '${sessionId}' already has an in-flight prompt`);
   protectInterruptedGoal(session);
   const meta = params._meta as {
-    stepCodeTurnId?: unknown; stepCodeHostWork?: unknown; stepCodeWakeId?: unknown; stepCodeScheduledExecution?: unknown;
+    xCodeTurnId?: unknown; xCodeHostWork?: unknown; xCodeWakeId?: unknown; xCodeScheduledExecution?: unknown;
   } | undefined;
-  const scheduled = meta?.stepCodeScheduledExecution === true;
-  if (scheduled && (!opts.store || meta?.stepCodeHostWork || meta?.stepCodeWakeId !== undefined)) {
+  const scheduled = meta?.xCodeScheduledExecution === true;
+  if (scheduled && (!opts.store || meta?.xCodeHostWork || meta?.xCodeWakeId !== undefined)) {
     throw new InvalidParamsError('Scheduled execution requires a stored session and host-managed scheduling');
   }
   const blockedBySchedule = (name: string) => scheduled
     && (name.startsWith('cron_') || name === 'create_goal' || name === 'update_goal');
-  if (opts.store && meta?.stepCodeHostWork === true) session.work ??= openWork(session, opts);
+  if (opts.store && meta?.xCodeHostWork === true) session.work ??= openWork(session, opts);
   const work = session.work;
   const goal = session.goal.get();
-  const resumingGoal = goal?.status === 'active' && meta?.stepCodeWakeId === `goal:${goal.id}`;
+  const resumingGoal = goal?.status === 'active' && meta?.xCodeWakeId === `goal:${goal.id}`;
   const wake = resumingGoal
     ? stored({ role: 'user', content: assembleGoalInject(session.goal, session.goal.continuationPrompt(), [])! },
       { kind: 'injection', startsPromptTurn: true })
-    : typeof meta?.stepCodeWakeId === 'string' ? work?.message(meta.stepCodeWakeId) : undefined;
-  if (meta?.stepCodeWakeId !== undefined && !wake) throw new InvalidParamsError('ACP: work is no longer pending');
+    : typeof meta?.xCodeWakeId === 'string' ? work?.message(meta.xCodeWakeId) : undefined;
+  if (meta?.xCodeWakeId !== undefined && !wake) throw new InvalidParamsError('ACP: work is no longer pending');
 
   // 提取 prompt：text 累积为正文，image 转 Anthropic base64 图片块，resource/resource_link
   // 降级为嵌入文本（embeddedContext）。丢弃的块写 stderr，不静默当成文本。
@@ -1202,8 +1206,8 @@ async function handleSessionPrompt(
   const controller = new AbortController();
   session.controller = controller;
   const steeringQueue: string[] = [];
-  if (typeof meta?.stepCodeTurnId === 'string') {
-    session.steering = { turnId: meta.stepCodeTurnId, queue: steeringQueue };
+  if (typeof meta?.xCodeTurnId === 'string') {
+    session.steering = { turnId: meta.xCodeTurnId, queue: steeringQueue };
   }
   const selectedModel = session.model ?? opts.model ?? opts.config.model;
   const levels = acpThinkingEfforts(config).supportedEfforts;
@@ -1249,7 +1253,7 @@ async function handleSessionPrompt(
   session.messages.push(userMessage);
   try {
     flushMessages();
-    if (wake && !resumingGoal && typeof meta?.stepCodeWakeId === 'string') work?.accept(meta.stepCodeWakeId);
+    if (wake && !resumingGoal && typeof meta?.xCodeWakeId === 'string') work?.accept(meta.xCodeWakeId);
   } catch (error) {
     if (storageError !== undefined) session.messages.pop();
     session.steering = undefined;
@@ -1357,7 +1361,7 @@ async function handleSessionPrompt(
         const res = await server.request('session/request_permission', {
           sessionId: session.id,
           toolCall: { toolCallId: req.id, title: req.name, rawInput: req.input },
-          ...(child ? { _meta: { stepCodeChildPermission: true } } : {}),
+          ...(child ? { _meta: { xCodeChildPermission: true } } : {}),
           options: [
             { optionId: 'allow-once', name: 'Allow once', kind: 'allow_once' },
             { optionId: 'reject-once', name: 'Reject', kind: 'reject_once' },
@@ -1374,6 +1378,8 @@ async function handleSessionPrompt(
       }
   }
 
+    const { resolveCompactionBinding } = await import('../provider/compaction.js');
+    const binding = resolveCompactionBinding(config);
     const compaction = {
       maxContextSize: config.maxContextSize,
       triggerRatio: config.compaction.triggerRatio,
@@ -1466,6 +1472,12 @@ async function handleSessionPrompt(
         // （如 8K 上下文的推理服务）多轮工具循环必爆 400。max_context_size 由驱动方
         // 在 config.toml 按实际服务窗口配置。
         compaction,
+        compactionProvider: binding.provider,
+        compactionModel: binding.model ?? (opts.resolveModel ? config.model : selectedModel),
+        userMessageBudget: {
+          maxTokens: config.compaction.userMessageMaxTokens,
+          headTokens: config.compaction.userMessageHeadTokens,
+        },
         model: opts.resolveModel ? config.model : selectedModel,
         thinking,
         maxIterations: 50,
@@ -1479,7 +1491,7 @@ async function handleSessionPrompt(
             chunks?.flush();
             persistedCount = session.messages.length;
             session.persistedCount = persistedCount;
-            server.notify('session/update', { sessionId, sessionUpdate: 'step_code_context_compacted' });
+            server.notify('session/update', { sessionId, sessionUpdate: 'x_code_context_compacted' });
           }
         },
       })) {
@@ -1540,7 +1552,7 @@ function notifyPromptError(server: JsonRpcServer, sessionId: string, message: st
     sessionId,
     sessionUpdate: 'agent_message_chunk',
     content: { type: 'text', text: `\n[error: ${message}]` },
-    _meta: { stepCodeError: message },
+    _meta: { xCodeError: message },
   });
 }
 
@@ -1597,6 +1609,13 @@ function projectEvent(
         content: [{ type: 'text', text: String(ev.result ?? '') }],
       });
       break;
+    case 'notice':
+      if (!ev.compaction) break;
+      server.notify('session/update', {
+        sessionId: sid, sessionUpdate: 'agent_message_chunk',
+        content: { type: 'text', text: '\n' + ev.message + '\n' },
+      });
+      break;
     case 'usage':
       if (typeof ev.totalTokens === 'number') {
         server.notify('session/update', {
@@ -1609,12 +1628,12 @@ function projectEvent(
       break;
     case 'retry':
       server.notify('session/update', {
-        sessionId: sid, sessionUpdate: 'step_code_retry', delayMs: ev.delayMs, message: ev.message,
+        sessionId: sid, sessionUpdate: 'x_code_retry', delayMs: ev.delayMs, message: ev.message,
       });
       break;
     case 'attempt_start':
     case 'thinking_start':
-      server.notify('session/update', { sessionId: sid, sessionUpdate: 'step_code_activity' });
+      server.notify('session/update', { sessionId: sid, sessionUpdate: 'x_code_activity' });
       break;
     case 'error':
       // agent 循环内的错误（provider 报错、空响应重试耗尽等）必须投影给客户端：

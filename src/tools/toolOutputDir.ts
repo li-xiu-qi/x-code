@@ -4,7 +4,7 @@ import { homedir } from 'node:os';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 
 /** Override the common root containing tool-output/ and spill/. Relative paths use cwd. */
-export const TOOL_OUTPUT_DIR_ENV = 'STEP_CODE_TOOL_OUTPUT_DIR';
+export const TOOL_OUTPUT_DIR_ENV = 'X_CODE_TOOL_OUTPUT_DIR';
 
 const PROJECT_OUTPUT_DIRS = ['tool-output', 'spill'] as const;
 
@@ -36,9 +36,9 @@ function isDirectory(path: string): boolean {
  * Resolve the shared per-cwd root for ephemeral tool artifacts.
  *
  * An explicit environment override wins. Existing project output directories opt that
- * project into the legacy <cwd>/.step-code location; a .step-code directory used only
+ * project into the legacy <cwd>/.x-code location; a .x-code directory used only
  * for agents, skills, or commands does not opt in by itself. Otherwise outputs live
- * under ~/.step-code/projects/<cwd-hash>/, outside the working tree.
+ * under ~/.x-code/projects/<cwd-hash>/, outside the working tree.
  */
 export function resolveToolOutputRoot(cwd: string, options: ToolOutputDirOptions = {}): string {
   const absoluteCwd = resolve(cwd);
@@ -46,15 +46,15 @@ export function resolveToolOutputRoot(cwd: string, options: ToolOutputDirOptions
   const override = env[TOOL_OUTPUT_DIR_ENV]?.trim();
   if (override !== undefined && override !== '') return resolve(absoluteCwd, override);
 
-  const projectRoot = join(absoluteCwd, '.step-code');
+  const projectRoot = join(absoluteCwd, '.x-code');
   if (PROJECT_OUTPUT_DIRS.some((name) => isDirectory(join(projectRoot, name)))) {
     return projectRoot;
   }
 
   const cwdKey = process.platform === 'win32' ? absoluteCwd.toLocaleLowerCase('en-US') : absoluteCwd;
   const cwdHash = createHash('sha256').update(cwdKey).digest('hex').slice(0, 16);
-  const home = options.homeDir ?? process.env.STEP_CODE_TEST_HOME ?? homedir();
-  return join(home, '.step-code', 'projects', cwdHash);
+  const home = options.homeDir ?? process.env.X_CODE_TEST_HOME ?? homedir();
+  return join(home, '.x-code', 'projects', cwdHash);
 }
 
 /** Resolve the common root and its two purpose-specific directories. */

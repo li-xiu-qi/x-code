@@ -7,7 +7,7 @@ import type { ToolContext } from '../../src/tools/types.js';
 
 const ctx: ToolContext = { cwd: process.cwd(), apiKey: 'k-test', baseUrl: 'https://api.stepfun.com' };
 
-// 健康冷却文件必须隔离：默认路径在真实 ~/.step-code，线上失败记录会污染测试，
+// 健康冷却文件必须隔离：默认路径在真实 ~/.x-code，线上失败记录会污染测试，
 // 测试失败记录也会污染线上（2026-10-12 实测双向串扰）。
 // 同理隔离 ANYSEARCH_API_KEY：本机用户环境变量持久存在，会让 anysearch 无配置也进链。
 let diagTmp: string;
@@ -16,7 +16,7 @@ const savedEnv: Record<string, string | undefined> = {};
 
 beforeEach(() => {
   diagTmp = mkdtempSync(join(tmpdir(), 'websearch-test-'));
-  process.env.STEP_CODE_DIAG_DIR = diagTmp;
+  process.env.X_CODE_DIAG_DIR = diagTmp;
   for (const k of ENV_KEYS) {
     savedEnv[k] = process.env[k];
     delete process.env[k];
@@ -25,7 +25,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals();
-  delete process.env.STEP_CODE_DIAG_DIR;
+  delete process.env.X_CODE_DIAG_DIR;
   for (const k of ENV_KEYS) {
     if (savedEnv[k] === undefined) delete process.env[k];
     else process.env[k] = savedEnv[k];

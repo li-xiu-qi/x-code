@@ -5,7 +5,7 @@
 
 # X Code User Guide
 
-X Code is a terminal coding agent CLI, independently maintained from the Step Code project. The model uses tools to read and write real files and run real commands; results are fed back and the loop continues until the task is done.
+X Code is a terminal coding agent CLI, independently maintained from the X Code project. The model uses tools to read and write real files and run real commands; results are fed back and the loop continues until the task is done.
 
 This guide follows the order you are likely to need things in. If you are new, start with Quick start.
 

@@ -36,7 +36,7 @@ function writePng(name: string, bytes: Buffer): string {
 }
 
 beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), 'stepcode-readmedia-'));
+  dir = mkdtempSync(join(tmpdir(), 'xcode-readmedia-'));
   ctx = { cwd: dir, capabilities: ['image_in'] };
 });
 
@@ -412,7 +412,7 @@ describe('read_media · 媒体登记与去重（VISTA 式无损视觉记忆，20
   let sessBase: string;
 
   beforeEach(() => {
-    sessBase = mkdtempSync(join(tmpdir(), 'stepcode-media-sess-'));
+    sessBase = mkdtempSync(join(tmpdir(), 'xcode-media-sess-'));
     ctx = { cwd: dir, capabilities: ['image_in'], attachments: new AttachmentStore(sessBase) };
   });
 

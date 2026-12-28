@@ -26,7 +26,7 @@ const userWithImages = (text: string, images: DisplayItem extends { images?: inf
   ({ kind: 'user', text, images } as DisplayItem);
 
 afterEach(() => {
-  delete process.env.STEP_CODE_IMAGE_PROTOCOL;
+  delete process.env.X_CODE_IMAGE_PROTOCOL;
 });
 
 const W = 80;
@@ -113,7 +113,7 @@ describe('Transcript 图片区域登记', () => {
   });
 
   it('sixel 强制路径：序列行含 DCS 引导段（补丁后 isImageLine 识别的那一行）', () => {
-    process.env.STEP_CODE_IMAGE_PROTOCOL = 'sixel';
+    process.env.X_CODE_IMAGE_PROTOCOL = 'sixel';
     const t = new Transcript();
     t.push({ kind: 'user', text: '看图', images: [image(1)] } as DisplayItem);
     const lines = t.render(W);

@@ -6,7 +6,8 @@
 
 ### X Code
 
-- 启动命令改为 `x-code`，保留 `step`、`step-community` 和原有配置目录。源码构建包含当前功能，历史发行包保持原样。
+- 自动压缩在上下文继续增长后重新评估。压缩时收紧大型工具结果，摘要请求不再携带执行工具，ACP 客户端可接收压缩提示。
+- 启动命令改为 `x-code`，也可使用 `xcode`。配置与会话目录改为 `~/.x-code/`，环境变量前缀改为 `X_CODE_`。源码构建包含当前功能，历史发行包保持原样。
 - 编程与写作模式支持在 ACP 会话中切换。工作深度与模型原生推理档位分开设置。
 - 任务清单随会话保存。使用 `X Code tasks` 在本地查看。恢复会话时检查保存的模型渠道，子任务继承生效的推理设置。
 
@@ -19,22 +20,21 @@
 - **`edit_file` 不再要求「先读过」**：原先未读文件直接拒绝，实测 1,605 次 edit 失败里 657 次（41%）是这条，而模型能给出 `old_string` 就说明它有内容来源（grep、bash 输出、上下文里已有的读取结果），每次都要多跑一轮 `read_file` 才能继续，代价是整轮上下文重发。现在只保留「读过之后被外部改动」（`stale`）与「受保护文件」两道——`old_string` 匹配不上会在下面自然报「未找到」，「不唯一」另有检查，两道门槛已经兜住内容正确性。`write_file` 的前置读取不变（整文件覆盖，模型不知道原内容会丢数据）。顺带把 `stale` 的报错补上大小变化（`大小 1234 → 1567 字节（+333）`），模型据此判断是无关小改还是必须重读。
 - **`task_list` 收敛输出体积**：原先无条件返回全部后台任务、`command` 原样输出，而终态任务不从 manager 删除（`task_output` 还要读），长会话能攒到几百条，实测最坏一次返回 400 KB，单这一项就吃掉一个压缩周期的上下文。现在命令压成一行并截断到 120 字符、缺省只返回最近 40 条（按开始时间倒序）、首行给出「共 N 个任务（运行中 M），显示最近 K 个」的汇总，并新增 `status`（all/active/done）与 `limit`（1–200）两个参数。列表的用途是「有哪些任务、什么状态」，不是复现命令原文，截断不损信息。
 - **Skill 清单渲染：分级压缩、单行描述、路由描述保长**：`skillListing` 原先是三段式（全量 / 全部压到 80 字符 / 省略尾部），direct 名单一变大就整体掉到 80 字符，路由 skill 的能力域描述被一刀切没，子技能随之不可达。现在加一级分级压缩：路由型 skill（`skill_routing_map` 顶层 `routing` 的键）保留 320 字符，叶子压到 80，仍超预算才整体降级。同时 `renderSkillLine` 与 `renderRouteChildrenBlock` 把 frontmatter block scalar 的多行描述折成单行，避免一条清单行被换行拆成四五行、字符统计同时失真。`SkillDirectPolicy` 新增 `routerNames`，路由名与 `direct` 名单同源读取，不另存一份名单。
-- **命令名统一为 step-code**：社区版产物的启动命令是 `step-code`（SEA 产物与更新资产均为 step-code-* 命名），退出恢复提示、崩溃续接提示、堆内存告警、`sessions`/`subagents`/`doctor`/`skill` 等命令用法文案、终端窗口标题前缀（`step-code ·`）以及 zh/en 全部文档里的命令示例，统一从 `step` 改为 `step-code`；npm bin 仍保留 `step`/`step-community` 别名未动。
 
 ### Added
 
 - **代码 / 写作双工作模式**：新增独立的写作系统提示词（读者与用途、素材忠实、主张与结构、文风与修订准则），与代码提示词拆开。默认仍是代码模式，代码模式提示词与改动前逐字节一致。三个入口可切换：启动参数 `--mode code|writing`（非法值启动报错）、`config.toml` 顶层 `work_mode = "code" | "writing"`（非法值抛配置错误，`doctor config` 同步校验）、交互命令 `/mode [code|writing]`（支持参数补全，忙时无参即时查询、带参排队切换）。生效优先级：CLI `--mode` > `work_mode` > 会话存储的 `workMode` > `code`；模式随会话快照持久化并在恢复时读回，`/mode` 切换即时落盘、下一轮请求生效、不写回 `config.toml`。写作模式下状态栏显示 `writing` 徽章，代码模式界面不变。
-- **`/cache [global]` 与 `step cache [global] [json]`：缓存存活率反推**：与 `/usage` 互补——后者答「花了多少」，这里答「为什么某一轮全量重传了」。按间隔档（<1m / 5m / 10m / 30m / 1h / 2h）给出「缓存覆盖了上下文一半以上」的轮次占比、半衰点与未命中归因。判存活用覆盖率（缓存命中量 / 上下文总量）而非「命中几个 token」：前缀被截断到只剩开头一小段时仍算命中，但大部分上下文要重传，成本上等于没缓存。归因把真过期与换模型、压缩、请求信封变化、延续 miss 分开，只有前者算 TTL；间隔超 2 小时或短于 5 秒的样本不计入。数据源是升级后新会话的 `model.usage` 事件，只读、不访问模型 API。
-- **`/id`：显示会话 id 与可直接粘贴的恢复命令**：恢复命令带 `-C <工作目录>`——会话按工作目录分桶存储（`~/.step-code/sessions/<sha1(cwd) 前 16 位>/<id>.json`），换目录执行 `step-code -r <id>` 会找不到并静默新建空会话。有自定义名时一并显示，从别的会话 fork 或派生的附带来源 id。
+- **`/cache [global]` 与 `x-code cache [global] [json]`：缓存存活率反推**：与 `/usage` 互补——后者答「花了多少」，这里答「为什么某一轮全量重传了」。按间隔档（<1m / 5m / 10m / 30m / 1h / 2h）给出「缓存覆盖了上下文一半以上」的轮次占比、半衰点与未命中归因。判存活用覆盖率（缓存命中量 / 上下文总量）而非「命中几个 token」：前缀被截断到只剩开头一小段时仍算命中，但大部分上下文要重传，成本上等于没缓存。归因把真过期与换模型、压缩、请求信封变化、延续 miss 分开，只有前者算 TTL；间隔超 2 小时或短于 5 秒的样本不计入。数据源是升级后新会话的 `model.usage` 事件，只读、不访问模型 API。
+- **`/id`：显示会话 id 与可直接粘贴的恢复命令**：恢复命令带 `-C <工作目录>`——会话按工作目录分桶存储（`~/.x-code/sessions/<sha1(cwd) 前 16 位>/<id>.json`），换目录执行 `x-code -r <id>` 会找不到并静默新建空会话。有自定义名时一并显示，从别的会话 fork 或派生的附带来源 id。
 - **`/super` 主控大盘与 Worker 派发**：`/super status` 看活跃 Worker 舰队，`/super fleet` 看任务矩阵与 Spill 统计，`/super spawn <任务>` 把任务派到物理隔离的后台 Worker 会话，`/super inspect <id>` 查指定 Worker 的里程碑与最新产物。Worker 结果回灌主控，不直接对用户说话。
-- **ACP 独立入口与原生 RPC**：`--acp` 走 ACP 协议、新增 `--rpc` 走 Step Code 原生 JSON-RPC，两条协议路径各自独立加载，交互启动不再牵连 ACP 栈。ACP 会话补齐持久化、恢复、fork 与删除，重启后不丢历史也不重复落盘；后台任务与定时任务状态落在会话目录的 `acp-schedules.json`，跨进程去重。
-- **`step-code init` / `setup` 与首跑连通性校验**：写入配置前先向 `/models` 探一次 API key，鉴权失败、额度受限、网络故障分别给结论；未开放 `/models` 的自建或中转端点允许跳过校验继续。
-- **`step tool usage [global] [json]`**：工具调用统计。按工具聚合调用次数、失败数、成功率、结果体积（总/中位/峰值）、耗时（总/中位）与 30/90 天分档，另附「调用最少的 8 个」清单，供判断哪个工具用得少、哪个工具在烧上下文。数据源是会话 wire 的 `tool.settle` 事件，不需要额外埋点，口径与会话历史一致；与 `step skill usage` 同样只读，不创建 provider、不访问网络。`global` 扫全部工作目录桶，缺省只看当前目录。新增 `src/session/toolUsageReport.ts`、`src/session/toolUsageCommand.ts`、`src/chat/toolUsagePanel.ts` 与 `tests/session/toolUsageReport.test.ts`（5 例，覆盖聚合口径、时间窗口、损坏行容错、空目录与表格输出）。
+- **ACP 独立入口与原生 RPC**：`--acp` 走 ACP 协议、新增 `--rpc` 走 X Code 原生 JSON-RPC，两条协议路径各自独立加载，交互启动不再牵连 ACP 栈。ACP 会话补齐持久化、恢复、fork 与删除，重启后不丢历史也不重复落盘；后台任务与定时任务状态落在会话目录的 `acp-schedules.json`，跨进程去重。
+- **`x-code init` / `setup` 与首跑连通性校验**：写入配置前先向 `/models` 探一次 API key，鉴权失败、额度受限、网络故障分别给结论；未开放 `/models` 的自建或中转端点允许跳过校验继续。
+- **`x-code tool usage [global] [json]`**：工具调用统计。按工具聚合调用次数、失败数、成功率、结果体积（总/中位/峰值）、耗时（总/中位）与 30/90 天分档，另附「调用最少的 8 个」清单，供判断哪个工具用得少、哪个工具在烧上下文。数据源是会话 wire 的 `tool.settle` 事件，不需要额外埋点，口径与会话历史一致；与 `x-code skill usage` 同样只读，不创建 provider、不访问网络。`global` 扫全部工作目录桶，缺省只看当前目录。新增 `src/session/toolUsageReport.ts`、`src/session/toolUsageCommand.ts`、`src/chat/toolUsagePanel.ts` 与 `tests/session/toolUsageReport.test.ts`（5 例，覆盖聚合口径、时间窗口、损坏行容错、空目录与表格输出）。
 - **Skill 分层加载：直接清单与路由清单**：config.toml 新增 `skill_direct` 与 `skill_routing_map`。前者只控制哪些 skill 进入 system prompt 常驻清单，名单外仍保留在注册表，`skill` / `skill_search` 可正常激活；后者指向 JSON 路由清单，顶层 `direct` 支持字符串数组或 `{name}` 对象数组，便于由脚本生成。`skill_direct` 优先于 `skill_routing_map`，路由文件缺失或解析失败回退到全部展示；数组顺序即清单顺序，避免按激活频率动态排序破坏 prompt 前缀缓存。该策略覆盖 TUI、ACP、子 agent（未显式指定 skills 时）与 `/skill usage` 的可见性判定。路由清单还可带 `routing` 表表达“路由 skill → 直接子 skill”；激活路由 skill 时，`skill` 工具与 `/skill` 命令把该路由的直接子清单注入同一段技能正文（描述截断 160 字符），子 skill 仍走懒加载，子节点本身也可以是路由，因此支持任意层级的图谱式加载。
 - **`/usage` 子 agent 维度与子会话计费落盘**：子 agent 运行时产生的 `model.usage` 事件透传父会话事件日志时打上 `subagentSessionId` 归属标签（取子会话持久 id，resume/fork 后不漂移）；`/usage` 与 `/usage --all` 的主表之外，凡统计窗口内有子 agent 往返，另附一张按子会话分组的附表（轮次、计费量、总量、用过的模型，id 截断 8 位可回 subagents/ 目录定位快照）。子会话的计费总量同时随快照落盘为 `tokensUsed` 字段，resume 从旧值接着累计，交互式跑完事后也能回答「这个子 agent 一共烧了多少」。交互退出时的一行汇总在有子 agent 消耗时追加「（含子 agent N tok）」；无头模式（`-p --output-format json/stream-json`）的 result 事件新增 `subagentBilledTokens` 字段（无子 agent 往返时恒为 0），主循环 `usage.billedTotal` 只反映主会话最后一轮、不含子 agent，这一字段补齐了该盲区。
 - **`/usage` 支持按时间看用量**：新增 `-d` / `-w` / `-m` 三个短参数，分别按日、周、月汇总本工作目录全部会话的 token 消耗。每个时间段一行，给出轮次、token 总量、占比与一条按量归一的横条，趋势一眼可读；缺省回看最近 14 天 / 8 周 / 2 个月，可跟数字自定义（`/usage -m 6` 看 6 个月）。时间按本机日历切分（周从周一起算），与原有的按模型视角互补：一个回答「什么时候烧得多」，一个回答「哪个模型烧得多」。token 累计到十亿后自动换算为 B（如 10.8B），不再用 M 硬撑。统计走桶内增量缓存：首次建立索引需十几秒（有提示），日常查询在百毫秒级。
 - **Kimi 开放平台联网搜索**：`web_search` 可将 `[search.kimi].url` 设为 `https://api.moonshot.cn/v1/tools`，使用开放平台 Basic 搜索。请求会携带结果条数并缓存返回正文，Coding Plan 的默认调用方式不变。
-- **Skill 激活统计与增量缓存**：新增 `/skill usage [global]` 与离线 `step skill usage [global] [json]`，按 Skill 查看累计激活、近 30/90 天、首次与最近激活、主会话与子 Agent 分项、触发来源和当前清单可见性。历史从会话日志回填，逐桶缓存字节游标，后续只读增量；跨 fork 去重，表格与 JSON 共用报表，离线命令不创建 provider 或访问模型 API。无激活记录只作审查入口，不自动判为无用。
+- **Skill 激活统计与增量缓存**：新增 `/skill usage [global]` 与离线 `x-code skill usage [global] [json]`，按 Skill 查看累计激活、近 30/90 天、首次与最近激活、主会话与子 Agent 分项、触发来源和当前清单可见性。历史从会话日志回填，逐桶缓存字节游标，后续只读增量；跨 fork 去重，表格与 JSON 共用报表，离线命令不创建 provider 或访问模型 API。无激活记录只作审查入口，不自动判为无用。
 - **阶跃内容搜索双通道**：新增 `stepfun-api` 与 `stepfun-plan` 两个独立 provider，可共用同一把 Key 并按配置顺序降级。订阅有效时优先 Plan，失效或额度耗尽后由标准 API 接管，两个通道的健康状态互不影响；旧 `stepfun` 保持兼容，Plan 可用 `enabled=false` 仅保留配置不发请求。
 - **ACP 能力补齐**：`session/new` 现支持会话级 `mcpServers`（stdio/http/sse），按会话前缀连接并在 `session/close` 或进程退出时断开，动态 MCP 工具按会话过滤，不会串到别的会话；新增 `session/load`（恢复并回放历史文本）、`session/delete`、`session/fork`（分叉出可 resume 的新会话）；prompt 现支持 `resource` / `resource_link` 嵌入式上下文，file 链接降级为本地路径，blob 与音频丢弃并告警；`initialize` 能力声明补齐 `loadSession`、`embeddedContext`、`delete`、`fork` 与 MCP http/sse。`fs/*`、`terminal/*`、`elicitation/*` 仍未实现，相关 capability 继续不声明。
 - **`/context` 接入 StepFun tokenizer 精确计数**：StepFun 端点（`api.stepfun.com` / `api.stepfun.ai`）的 `/context` 不再只给本地字符估算，而是按当前真实请求形状调用平台 token-count 接口（Anthropic Messages 走 `/v1/messages/count_tokens`，OpenAI Chat 走 `/v1/token/count`），分段统计 system prompt、工具定义与消息历史，并用一次完整请求计数作为总占用；无法归入分段的协议外壳单独显示为「请求开销」。报告新增压缩预留与预留后可用量，占用加预留到达上限时给出明确告警。任一段失败、端点不可用、未鉴权或渠道不是 StepFun 时整体回退本地结构估算，不混用半份精确计数；`openai_responses` 与第三方渠道继续走本地估算。
@@ -43,7 +43,7 @@
 - **`/context` tokenizer 计数缓存**：同一份上下文重复查看 `/context` 时，StepFun tokenizer 的网络计数与 OpenAI 家族的 BPE 加载不再重复执行。缓存键由 provider / model / baseUrl / anonymous、system prompt、tools、messages 一起哈希决定，任一部分变化即失效；只缓存成功计数，失败仍回退本地估算并允许下次重试。
 - **联网搜索多 Key 与故障隔离**：`kimi`、`tavily`、`anysearch`、`doubao` 支持 `key + keys`，主 Key 失败后按顺序尝试备用 Key，每把 Key 独立冷却，不再让一把失效凭据拖住整个平台。健康状态升级为 `search-health-v2.json`，按端点与凭据 scope 隔离，阶跃 Step Plan 与标准 API 互不影响；瞬时 `429` 默认仅冷却 60 秒，真实额度、鉴权与订阅问题使用长冷却，冷却错误保留最近失败原因。
 - **出站代理支持**：进程启动时若存在 `HTTPS_PROXY`/`HTTP_PROXY`/`NO_PROXY` 环境变量，全局 fetch 自动通过对应代理发送请求。此前 Node.js 内置 fetch 默认不读取代理环境变量，在需要代理的网络环境（代理网络、受限容器内的域名白名单代理等）下所有模型 API 请求直连失败（DNS 解析错误），agent 零工具调用即退出。未配置代理环境变量时网络行为不变。
-- **`read_media` 重复读取去重与已读媒体索引**：同一张图片文件被重复读取时，工具按源文件 sha256 与会话已读索引比对，命中只回文字引用（「与已读过的 media #N 逐字节相同」），不再重复交付视觉块，省 vision token 与上下文体积。每次成功交付的图自动登记进会话的 `media-log.md`（`~/.step-code/sessions/<工作目录>/media-log.md`，编号 `media #N`），模型可 grep 回看读过哪些图；压缩降级后的 `[image]` 占位符升级为带 stepref 句柄的形态（`[image stepref:<sha256>]`），可按内容寻址从附件存储找回原图。新增 `force` 参数跳过去重（压缩后遗忘等确需再看场景）。设计出处：何恺明团队 VISTA 论文（视觉 harness：无损视觉记忆 + 主动回看）在 CLI agent 场景的落地，2026-10-12。
+- **`read_media` 重复读取去重与已读媒体索引**：同一张图片文件被重复读取时，工具按源文件 sha256 与会话已读索引比对，命中只回文字引用（「与已读过的 media #N 逐字节相同」），不再重复交付视觉块，省 vision token 与上下文体积。每次成功交付的图自动登记进会话的 `media-log.md`（`~/.x-code/sessions/<工作目录>/media-log.md`，编号 `media #N`），模型可 grep 回看读过哪些图；压缩降级后的 `[image]` 占位符升级为带 stepref 句柄的形态（`[image stepref:<sha256>]`），可按内容寻址从附件存储找回原图。新增 `force` 参数跳过去重（压缩后遗忘等确需再看场景）。设计出处：何恺明团队 VISTA 论文（视觉 harness：无损视觉记忆 + 主动回看）在 CLI agent 场景的落地，2026-10-12。
 
 ### Removed
 

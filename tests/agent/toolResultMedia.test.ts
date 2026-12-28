@@ -128,7 +128,7 @@ describe('wire：tool_result 内嵌图片的 stepref 双向', () => {
   const cwd = 'C:/some/project';
 
   beforeEach(() => {
-    base = mkdtempSync(join(tmpdir(), 'stepcode-wire-media-'));
+    base = mkdtempSync(join(tmpdir(), 'xcode-wire-media-'));
   });
 
   afterEach(() => {

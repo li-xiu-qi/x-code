@@ -67,7 +67,7 @@ describe('runTurn 并行工具执行', () => {
   });
 
   it('全部冲突时串行：事件序列与旧实现一致（start→end 逐个交替）', async () => {
-    const tmp = join(tmpdir(), 'step-code-conflict-test.txt');
+    const tmp = join(tmpdir(), 'x-code-conflict-test.txt');
     const { provider } = makeFakeProvider([
       {
         textChunks: [],
@@ -89,7 +89,7 @@ describe('runTurn 并行工具执行', () => {
   });
 
   it('写读同路径冲突 → 串行；不同路径的读不被拖住', async () => {
-    const tmp = join(tmpdir(), 'step-code-parallel-test.txt');
+    const tmp = join(tmpdir(), 'x-code-parallel-test.txt');
     const { provider } = makeFakeProvider([
       {
         textChunks: [],

@@ -24,7 +24,7 @@ afterEach(() => {
 });
 
 function deps(onEvent?: (id: string | undefined, e: SubagentProgressEvent) => void): SubagentRunnerDeps {
-  const dir = mkdtempSync(join(tmpdir(), 'stepcode-idlink-'));
+  const dir = mkdtempSync(join(tmpdir(), 'xcode-idlink-'));
   tmpDirs.push(dir);
   const sessions = new SessionStore(dir);
   return {

@@ -168,7 +168,7 @@ const outputSchema = z.object({
  * 反轮询提示的上次读取签名：sessionKey → taskId → `status:outputLength`。
  *
  * 连续两次读到同一签名（状态与输出都没变）才注入提示：第一次读取是冷读，不该被
- * 劝阻。判据是同一任务连续两次的状态与输出量都没变。step-code 的
+ * 劝阻。判据是同一任务连续两次的状态与输出量都没变。x-code 的
  * task_output 返回内存尾部全量（无游标），签名用「状态 + 输出长度」等价表达
  * 「有无新东西」。模块级而非 BackgroundManager 成员：这是工具面的关注点，
  * 任务生命周期归 manager。

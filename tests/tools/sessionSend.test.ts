@@ -15,7 +15,7 @@ afterEach(() => {
 });
 
 function setup(): { queue: SessionQueueStore } {
-  const dir = mkdtempSync(join(tmpdir(), 'stepcode-send-'));
+  const dir = mkdtempSync(join(tmpdir(), 'xcode-send-'));
   tmpDirs.push(dir);
   return { queue: new SessionQueueStore(dir) };
 }

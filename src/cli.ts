@@ -41,8 +41,8 @@ program
 
 // 堆重启动会插入 Node 诊断参数，直接 parse() 会错位吞掉第一个业务参数。
 // 优先使用 main.ts 保存的原始 argv，并在读取后删除，避免继续传给孙进程。
-const reexecArgs = process.env.STEP_CODE_HEAP_REEXEC_ARGS;
-delete process.env.STEP_CODE_HEAP_REEXEC_ARGS;
+const reexecArgs = process.env.X_CODE_HEAP_REEXEC_ARGS;
+delete process.env.X_CODE_HEAP_REEXEC_ARGS;
 const argv = reexecArgs === undefined ? process.argv : JSON.parse(reexecArgs) as string[];
 program.parse(argv);
 

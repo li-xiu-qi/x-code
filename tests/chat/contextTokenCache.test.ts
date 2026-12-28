@@ -1,15 +1,15 @@
 import { describe, expect, test } from 'vitest';
 import { contextTokenCacheKey, type ContextTokenCacheKeyInput } from '../../src/chat/contextTokenCache.js';
-import type { StepCodeConfig } from '../../src/config/config.js';
+import type { XCodeConfig } from '../../src/config/config.js';
 
-function config(overrides: Partial<StepCodeConfig> = {}): StepCodeConfig {
+function config(overrides: Partial<XCodeConfig> = {}): XCodeConfig {
   return {
     provider: 'stepfun',
     model: 'step-3',
     baseUrl: 'https://api.stepfun.com/v1',
     anonymous: false,
     ...overrides,
-  } as StepCodeConfig;
+  } as XCodeConfig;
 }
 
 function input(overrides: Partial<ContextTokenCacheKeyInput> = {}): ContextTokenCacheKeyInput {

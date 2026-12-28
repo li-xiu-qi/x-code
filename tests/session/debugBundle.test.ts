@@ -15,7 +15,7 @@ let store: SessionStore;
 const cwd = 'C:/some/project';
 
 beforeEach(() => {
-  dataDir = mkdtempSync(join(tmpdir(), 'stepcode-dbg-'));
+  dataDir = mkdtempSync(join(tmpdir(), 'xcode-dbg-'));
   store = new SessionStore(join(dataDir, 'sessions'));
   resetLoggerForTest();
   configureLogger({ mode: 'tui', dir: join(dataDir, 'logs') });
@@ -104,7 +104,7 @@ describe('exportDebugBundle', () => {
     const { zipPath } = await exportDebugBundle({ store, cwd, sessionId: id, model: 'step-3.7-flash', dataDir });
     const manifest = JSON.parse(entriesOf(zipPath).read('manifest.json'));
 
-    expect(manifest.app.name).toBe('step-code');
+    expect(manifest.app.name).toBe('x-code');
     expect(manifest.app.version).toBe(VERSION); // 来自 package.json（经 src/version.ts 单一来源）
     expect(manifest.os.platform).toBeTruthy();
     expect(manifest.os.arch).toBeTruthy();
@@ -268,7 +268,7 @@ describe('exportDebugBundle', () => {
     expect(files.sort()).toEqual(names.sort());
 
     // 缺文件时不报错、不带对应条目
-    const dataDir2 = mkdtempSync(join(tmpdir(), 'stepcode-dbg2-'));
+    const dataDir2 = mkdtempSync(join(tmpdir(), 'xcode-dbg2-'));
     store = new SessionStore(join(dataDir2, 'sessions'));
     const id2 = seedSession();
     const { zipPath: zip2 } = await exportDebugBundle({ store, cwd, sessionId: id2, dataDir: dataDir2 });

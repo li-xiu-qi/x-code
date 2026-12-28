@@ -640,7 +640,7 @@ describe('fullCompact 用户原话保真', () => {
       { textChunks: [], finalContent: [textBlock('我已经确认了路径并改完了配置。')] },
     ]);
     const msgs: StoredMessage[] = [
-      stored({ role: 'user', content: '项目在 C:/proj/step-code-suite 这个哈' }, { kind: 'user' }),
+      stored({ role: 'user', content: '项目在 C:/proj/x-code-suite 这个哈' }, { kind: 'user' }),
       bulkAssistant('A1'),
       stored({ role: 'user', content: '代号 ORION，别写成 ORLON' }, { kind: 'user' }),
       bulkAssistant('A2'),
@@ -652,7 +652,7 @@ describe('fullCompact 用户原话保真', () => {
     const verbatim = out.filter((m) => m.origin.kind === 'user_verbatim');
     const texts = verbatim.map((m) => m.message.content as string);
     // 原话保真：路径与代号原样在场，不是摘要转述
-    expect(texts.some((t) => t.includes('C:/proj/step-code-suite'))).toBe(true);
+    expect(texts.some((t) => t.includes('C:/proj/x-code-suite'))).toBe(true);
     expect(texts.some((t) => t.includes('代号 ORION，别写成 ORLON'))).toBe(true);
     // 顺序：保真消息全部排在摘要之前
     const summaryIdx = out.findIndex((m) => m.origin.kind === 'compaction_summary');
@@ -974,4 +974,30 @@ describe('fullCompact 闸门层失败的重试策略（2026-08-13 修复）', ()
     const out = await fullCompact(provider, msgs, 2);
     expect(out).toBe(msgs);
   });
+});
+
+it('短历史中保留调用配对并限制大工具结果，重复压缩不再改写', async () => {
+  const { provider, streamCalls } = makeFakeProvider([]);
+  const messages = [196820, 374193].flatMap((size, i) => [
+    stored({ role: 'assistant', content: [toolUseBlock(String(i), 'read', {})] }, { kind: 'assistant' }),
+    toolResultMsg(String(i), 'START' + '大'.repeat(size) + 'END'),
+  ]);
+  const out = await fullCompact(provider, messages);
+  expect(estimateTokens(out)).toBeLessThan(8192);
+  expect(out.map(m => m.id)).toEqual(messages.map(m => m.id));
+  expect(JSON.stringify(out).match(/START.*?END/g)).toHaveLength(2);
+  expect(await fullCompact(provider, out)).toBe(out);
+  expect(streamCalls()).toBe(0);
+});
+
+it('拒绝混有工具调用的摘要，重试只请求文本', async () => {
+  const { provider, streamParams } = makeFakeProvider([
+    { textChunks: [], finalContent: [textBlock('继续操作'.repeat(100)), toolUseBlock('c1', 'read', {})] },
+    { textChunks: [], finalContent: [textBlock('有效交接'.repeat(80))] },
+  ]);
+  const messages = Array.from({ length: 10 }, () =>
+    stored({ role: 'assistant', content: '旧历史'.repeat(100) }, { kind: 'assistant' }));
+  const out = await fullCompact(provider, messages);
+  expect(streamParams().map(p => p['tools'])).toEqual([[], []]);
+  expect(JSON.stringify(summaryOf(out))).toContain('有效交接');
 });

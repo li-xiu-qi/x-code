@@ -2,24 +2,24 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { StepCodeConfig } from '../../src/config/config.js';
+import type { XCodeConfig } from '../../src/config/config.js';
 import { buildSkillRegistry, renderSkillActivation, skillListing, skillRouteChildrenForConfig } from '../../src/skill/registry.js';
 import { resolveSkillDirectPolicy, skillListingForConfig } from '../../src/skill/routing.js';
 
 let dir: string;
 
 function writeSkill(name: string, description = `${name} desc`): void {
-  const skillDir = join(dir, '.step-code', 'skills', name);
+  const skillDir = join(dir, '.x-code', 'skills', name);
   mkdirSync(skillDir, { recursive: true });
   writeFileSync(join(skillDir, 'SKILL.md'), `---\nname: ${name}\ndescription: ${description}\n---\n${name} body`);
 }
 
-function cfg(partial: Partial<StepCodeConfig>): StepCodeConfig {
-  return { skillListingBudget: 8000, ...partial } as StepCodeConfig;
+function cfg(partial: Partial<XCodeConfig>): XCodeConfig {
+  return { skillListingBudget: 8000, ...partial } as XCodeConfig;
 }
 
 beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), 'stepcode-routing-'));
+  dir = mkdtempSync(join(tmpdir(), 'xcode-routing-'));
   writeSkill('alpha');
   writeSkill('beta');
   writeSkill('gamma');

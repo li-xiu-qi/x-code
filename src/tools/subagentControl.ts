@@ -234,8 +234,8 @@ export const subagentStatusTool: ToolDef<z.infer<typeof statusSchema>> = {
 
 const traceExportSchema = z.object({
   id: z.string().describe('要导出的子 agent 会话 id。从 subagent_list 获取。'),
-  /** 导出目录。缺省 ~/.step-code/traces/。相对路径按 cwd 解析。 */
-  outDir: z.string().optional().describe('导出目录，缺省 ~/.step-code/traces/'),
+  /** 导出目录。缺省 ~/.x-code/traces/。相对路径按 cwd 解析。 */
+  outDir: z.string().optional().describe('导出目录，缺省 ~/.x-code/traces/'),
   /** 是否同时产出人读的 .md。缺省 true——复盘时人要看，脚本要读 jsonl，两者都要。 */
   withMarkdown: z.boolean().optional().describe('是否同时导出人读的 Markdown，缺省 true'),
 });
@@ -277,7 +277,7 @@ export const subagentTraceExportTool: ToolDef<z.infer<typeof traceExportSchema>>
         ? isAbsolute(input.outDir)
           ? input.outDir
           : join(ctx.cwd, input.outDir)
-        : join(homedir(), '.step-code', 'traces');
+        : join(homedir(), '.x-code', 'traces');
     const base = `${snap.agentType ?? 'subagent'}-${input.id.slice(0, 8)}-${traceStamp(new Date())}`;
 
     try {

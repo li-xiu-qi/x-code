@@ -139,7 +139,7 @@ function gitBashFromGitExe(): string | undefined {
 /** 在 Windows 上定位非 WSL 的 bash（Git Bash / MSYS2），逐级探测。 */
 function findGitBash(): string | undefined {
   // 1. 环境变量覆盖（显式指定，最高优先）
-  const override = (process.env['STEP_SHELL_PATH'] ?? '').trim();
+  const override = (process.env['X_CODE_SHELL_PATH'] ?? '').trim();
   if (override && existsSync(override)) return override;
 
   // 2. PATH 中的 bash（排除 WSL 启动器）

@@ -24,7 +24,7 @@ import { getLocale } from '../i18n.js';
  *
  * 为什么要有这条命令：id 在 `/usage`、`/export-debug-zip`、`/resume` 里都要用，
  * 但之前没有任何地方能拿到它——`/resume` 无参会打开选择器（拿到的是别的会话），
- * `/sessions` 是它的别名。想看自己的 id 只能翻 `~/.step-code/sessions/` 目录，
+ * `/sessions` 是它的别名。想看自己的 id 只能翻 `~/.x-code/sessions/` 目录，
  * 而目录名是 cwd 的 sha1 前 16 位，还得再猜一次。
  *
  * 只打 id 不够用：真正要做的事是「在新终端接着这个会话」，所以把完整命令一起给出来。

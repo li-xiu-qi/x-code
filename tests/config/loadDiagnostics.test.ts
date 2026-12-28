@@ -28,7 +28,7 @@ let dir: string;
 let savedEnv: string | undefined;
 
 beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), 'stepcode-diag-'));
+  dir = mkdtempSync(join(tmpdir(), 'xcode-diag-'));
   fakeHome = dir;
   savedEnv = process.env[IGNORE_BAD_CONFIG_ENV];
   delete process.env[IGNORE_BAD_CONFIG_ENV];
@@ -42,7 +42,7 @@ afterEach(() => {
 });
 
 function writeConfig(content: string): void {
-  const dirPath = join(dir, '.step-code');
+  const dirPath = join(dir, '.x-code');
   mkdirSync(dirPath, { recursive: true });
   writeFileSync(join(dirPath, 'config.toml'), content, 'utf8');
 }

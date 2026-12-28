@@ -1,7 +1,7 @@
 import type { SkillDefinition } from '../registry.js';
 import { UPDATE_CONFIG_SKILL } from './updateConfig.js';
 import { TEAM_SKILL } from './team.js';
-import { STEP_CODE_SKILL } from './stepCode.js';
+import { X_CODE_SKILL } from './xCode.js';
 import { SUBAGENT_AUTHORING_SKILL } from './subagentAuthoring.js';
 
 /**
@@ -12,6 +12,6 @@ import { SUBAGENT_AUTHORING_SKILL } from './subagentAuthoring.js';
 export const BUILTIN_SKILLS: SkillDefinition[] = [
   UPDATE_CONFIG_SKILL,
   TEAM_SKILL,
-  STEP_CODE_SKILL,
+  X_CODE_SKILL,
   SUBAGENT_AUTHORING_SKILL,
 ];

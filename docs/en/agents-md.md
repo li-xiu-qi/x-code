@@ -13,15 +13,15 @@ AGENTS.md is a project-level or personal convention file written for the model. 
 
 | Directory | Fallback order |
 |------|----------|
-| `~/.step-code/` | `AGENTS.override.md` → `AGENTS.md` |
+| `~/.x-code/` | `AGENTS.override.md` → `AGENTS.md` |
 | `~/.agents/` | `AGENTS.override.md` → `AGENTS.md` → `agents.md` |
 
-`~/.agents/` is a cross-tool shared directory, so the same conventions can be read by several agent tools; that is why it also accepts the lowercase `agents.md` to accommodate different tools' spellings. `~/.step-code/` is this tool's own directory and only accepts the two canonical names.
+`~/.agents/` is a cross-tool shared directory, so the same conventions can be read by several agent tools; that is why it also accepts the lowercase `agents.md` to accommodate different tools' spellings. `~/.x-code/` is this tool's own directory and only accepts the two canonical names.
 
 **Project level**: x-code walks up from the current directory to find the project root containing `.git`, then walks back down from the root to the current directory, taking the first matching file at each level:
 
 ```
-.step-code/AGENTS.md  →  AGENTS.override.md  →  AGENTS.md  →  agents.md
+.x-code/AGENTS.md  →  AGENTS.override.md  →  AGENTS.md  →  agents.md
 ```
 
 All matched files are concatenated in the order "user level first, then project level from root to leaf", each prefixed with a `<!-- From: <absolute path> -->` comment header. The closer a file is to the current directory, the later it appears, so from the model's point of view more specific conventions take precedence. The total budget defaults to 32KB (tunable via `agents_md_max_bytes`, where `0` disables loading); on overflow, allocation favors the leaves and truncation is UTF-8 safe. When truncation or a whole-file drop happens, a single notice appears in the transcript after startup listing which files were affected and how large they originally were.
@@ -34,7 +34,7 @@ A typical use: the repository's `AGENTS.md` is the team-shared version, and you 
 
 ## Overriding everything: agents_paths
 
-Once this is set in `~/.step-code/config.toml`, default collection is **turned off entirely** and only the listed entries are loaded:
+Once this is set in `~/.x-code/config.toml`, default collection is **turned off entirely** and only the listed entries are loaded:
 
 ```toml
 agents_paths = ["~/my-rules/AGENTS.md", "./team-docs"]
@@ -51,10 +51,10 @@ This is an escape hatch, not an everyday entry point: once configured, team conv
 
 `~/.agents/AGENTS.md` lives in a tool-neutral directory, without x-code's private path prefix. Put tool-independent conventions there, the "who I am, how I work, what my technical preferences are" kind, so several agent tools can share one copy instead of each maintaining its own.
 
-Tool-specific instructions (conventions that apply only to x-code) belong in `~/.step-code/AGENTS.md` or the in-project `.step-code/AGENTS.md`, kept separate from the shared layer so this tool's implementation details are not exposed to other tools.
+Tool-specific instructions (conventions that apply only to x-code) belong in `~/.x-code/AGENTS.md` or the in-project `.x-code/AGENTS.md`, kept separate from the shared layer so this tool's implementation details are not exposed to other tools.
 
 ## Maintenance advice
 
 - Team conventions that go into version control belong in the project root `AGENTS.md`; keep it lean and only write what applies to collaborators generally
-- Personal conventions belong in `~/.step-code/AGENTS.md` (global) or an in-project `AGENTS.override.md` (single project)
-- `.step-code/AGENTS.md` has the highest precedence and suits tool-specific instructions (for example conventions that apply only to x-code)
+- Personal conventions belong in `~/.x-code/AGENTS.md` (global) or an in-project `AGENTS.override.md` (single project)
+- `.x-code/AGENTS.md` has the highest precedence and suits tool-specific instructions (for example conventions that apply only to x-code)

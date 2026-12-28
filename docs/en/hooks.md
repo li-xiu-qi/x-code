@@ -15,13 +15,13 @@ One bottom line to state up front: **hooks are not a security boundary**. When a
 
 ## Configuration
 
-Declare them in `~/.step-code/config.toml` with a `[[hooks]]` array; each entry has four fields:
+Declare them in `~/.x-code/config.toml` with a `[[hooks]]` array; each entry has four fields:
 
 ```toml
 [[hooks]]
 event = "PreToolUse"                          # event name
 matcher = "^bash$"                             # optional regex, matched against the tool name / event identifier
-command = "python ~/.step-code/hooks/guard.py" # the shell command to run
+command = "python ~/.x-code/hooks/guard.py" # the shell command to run
 timeout = 30                                   # seconds, optional, default 30, hard cap 600
 ```
 
@@ -68,7 +68,7 @@ The timeout defaults to 30 seconds (`timeout` is configurable, with a hard cap o
 
 ```python
 #!/usr/bin/env python3
-# ~/.step-code/hooks/guard.py
+# ~/.x-code/hooks/guard.py
 import json, sys
 
 data = json.load(sys.stdin)
@@ -84,9 +84,9 @@ sys.exit(0)           # allow
 [[hooks]]
 event = "PreToolUse"
 matcher = "^(write_file|edit_file)$"
-command = "python ~/.step-code/hooks/guard.py"
+command = "python ~/.x-code/hooks/guard.py"
 ```
 
 ## Hooks provided by plugins
 
-Plugins can declare hooks too (see [Skills, plugins, and MCP](./skills-and-mcp.md)). Plugin hooks reuse the same four fields and the same execution conventions; the difference is that the working directory for `command` is fixed to the plugin root and the `STEP_CODE_PLUGIN_ROOT` environment variable is injected, making it easy to reference scripts inside the plugin. The safety semantics are identical to user hooks (fail-open).
+Plugins can declare hooks too (see [Skills, plugins, and MCP](./skills-and-mcp.md)). Plugin hooks reuse the same four fields and the same execution conventions; the difference is that the working directory for `command` is fixed to the plugin root and the `X_CODE_PLUGIN_ROOT` environment variable is injected, making it easy to reference scripts inside the plugin. The safety semantics are identical to user hooks (fail-open).

@@ -8,7 +8,7 @@
  * 每次启动/退出都追加一条 JSONL，exit 事件能记下退出码；外部杀死的特点是只有 start
  * 没有 exit——下次启动时检出上一条 start 无配对 exit，即「上次未正常退出」。
  *
- * 落盘：~/.step-code/lifecycle.jsonl（追加写，超 5MB 轮转为 .old）。同步写：
+ * 落盘：~/.x-code/lifecycle.jsonl（追加写，超 5MB 轮转为 .old）。同步写：
  * exit 事件里只有同步 API 可用。
  */
 import { appendFileSync, existsSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
@@ -40,14 +40,14 @@ export interface LifecycleRecord {
 const MAX_BYTES = 5 * 1024 * 1024;
 
 /**
- * 诊断目录解析：默认 ~/.step-code；STEP_CODE_DIAG_DIR 可覆盖。
+ * 诊断目录解析：默认 ~/.x-code；X_CODE_DIAG_DIR 可覆盖。
  * 覆盖口的主要消费者是进程级测试——它们 spawn dist/main.js 后用 SIGTERM 收尾，
  * 子进程来不及写 exit 记录，不隔离的话每跑一轮全量测试，下次真机启动就会
  * 误报「上次未正常退出」。Windows 上 os.homedir() 读 USERPROFILE，测试里设
  * HOME 不起隔离作用，必须显式覆盖。
  */
 export function diagDir(): string {
-  return process.env.STEP_CODE_DIAG_DIR ?? path.join(os.homedir(), '.step-code');
+  return process.env.X_CODE_DIAG_DIR ?? path.join(os.homedir(), '.x-code');
 }
 
 function logFile(dir: string): string {

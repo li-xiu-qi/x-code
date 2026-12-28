@@ -49,7 +49,7 @@ describe('team builtin skill 注册', () => {
   });
 
   it('在注册表中可被检索', () => {
-    const tmpDir = join(tmpdir(), 'stepcode-team-test-' + Date.now());
+    const tmpDir = join(tmpdir(), 'xcode-team-test-' + Date.now());
     const reg = buildSkillRegistry(tmpDir);
     const def = reg.skills.get('team');
     expect(def).toBeDefined();

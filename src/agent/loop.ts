@@ -252,8 +252,6 @@ async function maybeCompact(
   compactionProvider?: ChatProvider,
   signal?: AbortSignal,
   preserveThinking = false,
-  systemPrompt?: string,
-  tools?: unknown[],
   force = false,
 ): Promise<CompactOutcome> {
   // force 用于「与 token 占用无关的压缩理由」：目前只有堆水位压力。
@@ -306,13 +304,11 @@ async function maybeCompact(
       userMessageBudget,
       signal,
       preserveThinking,
-      systemPrompt,
-      tools,
     );
     if (compacted !== messages) {
       replaceMessages(messages, compacted);
       acted = true;
-    } else if (signal?.aborted !== true) {
+    } else if (messages.length > KEEP_RECENT + 1 && signal?.aborted !== true) {
       // full 动过手却原样返回：摘要请求失败、或质量闸门连续未过。
       // 中断除外——那是用户主动放弃，不是失败。
       attemptedButFailed = true;
@@ -498,25 +494,7 @@ export async function* runAgent(opts: RunAgentOptions): AsyncGenerator<AgentEven
     if (estBefore <= 0) return estAfter;
     return Math.max(0, Math.round((usedBefore * estAfter) / estBefore));
   };
-  /**
-   * 上一次压缩后的占用 —— 压缩的「可达下限」。
-   *
-   * 用途：判断「继续压缩还有没有意义」。压缩保留最近 `KEEP_RECENT` 条窗口，压完剩下的
-   * 就是那个窗口加摘要。若**压完仍超阈值**，说明窗口本身超预算，再压一次落点几乎不变。
-   * 所以「下限在线上」就足以判定这一轮压缩无收益，跳过它。
-   *
-   * **为什么不沿用布尔饱和标记**：布尔标记一置就是整个 run，误判一次即永久失效。
-   * 实测过这个代价——估算高估（图片按 1500/张常数计）误置标记后，自动压缩从此缺席，
-   * 上下文一路涨到 760,320（配置上限 300,000 的 2.5 倍），中间没有任何提示。
-   *
-   * 现在的两个降级（都在把「一次误判」的后果从永久缩到临时）：
-   * ① 判据用折算后的真实口径（见 scaledUsedAfterCompaction），不再拿裸估算判；
-   * ② 占用回到阈值线下就清除本值（`!shouldCompact(preflightUsed)` 分支），
-   *    用户 /compact、历史截断之后压缩立刻恢复可用。
-   *
-   * 用「上次压完后的真实占用」作基准：既能在窗口本身超预算时及时停手，
-   * 也能在占用回落到阈值线下后自动恢复压缩。
-   */
+  // 同一保留窗口内的小幅波动不重复请求摘要。显著增长或首次跨过阻塞线时重试。
   let lastCompactedUsed: number | undefined;
   /**
    * 摘要请求**失败**后的熔断标记。与 `lastCompactedUsed` 分开，因为两者性质不同：
@@ -645,24 +623,12 @@ export async function* runAgent(opts: RunAgentOptions): AsyncGenerator<AgentEven
       // （见 scaledUsedAfterCompaction）。
       // 已有真实用量时，只有即将压缩才需要完整的估算基线。无锚点时沿用刚算过的值。
       const beforeCompaction = () => anchor === undefined ? preflightUsed : estimatedUsedWithFramework();
-      /**
-       * 压缩是否已到「压不动」的地步：上次压完的占用（可达下限）仍在阈值之上。
-       *
-       * 为什么这个判据成立：压缩保留最近 `KEEP_RECENT` 条窗口，压完剩下的就是那个窗口
-       * 加摘要。如果**压完仍然超阈值**，说明窗口本身就超预算；再压一次保留的还是差不多
-       * 大的窗口，落点几乎不变。所以「下限在线上」是压缩无效的充分信号。
-       *
-       * 与旧的布尔饱和标记的区别（两处，都在防「误判一次即永久失效」）：
-       * ① 判据来源换成了折算后的真实口径（见 scaledUsedAfterCompaction），不再拿裸字符
-       *    估算判——旧代码正是在这里被高估误导，一置就是整个 run（实测涨到 760,320）。
-       * ② 下限随历史回落而清除（见下方 `!shouldCompact` 分支）：用户手动 /compact、
-       *    历史被截断之后占用掉到线下，下限就不再代表可达值，标记随之解除。
-       */
-      const compactionFutile =
-        lastCompactedUsed !== undefined &&
-        shouldCompact(lastCompactedUsed, compaction) &&
-        shouldCompact(preflightUsed, compaction);
-      const compactAllowed = !compactionFutile;
+      const retryGrowth = Math.max(1024, Math.min(16384, Math.ceil(compaction.maxContextSize * 0.05)));
+      const compactAllowed =
+        lastCompactedUsed === undefined ||
+        !shouldCompact(lastCompactedUsed, compaction) ||
+        preflightUsed >= lastCompactedUsed + retryGrowth ||
+        (shouldBlock(preflightUsed, compaction) && !shouldBlock(lastCompactedUsed, compaction));
       // 占用已回到线下：上次记录的「下限」不再代表可达值（用户 /compact、历史截断、
       // 切会话都会造成），清掉标记让后续增长能重新触发压缩。
       if (!shouldCompact(preflightUsed, compaction)) lastCompactedUsed = undefined;
@@ -680,7 +646,7 @@ export async function* runAgent(opts: RunAgentOptions): AsyncGenerator<AgentEven
       }
 
       // blockRatio 命中或新的堆压力：强制阻塞压缩，不计入 maxCompactionPerTurn 限制
-      if ((shouldBlock(preflightUsed, compaction) || compactForHeap) && compactAllowed) {
+      if ((shouldBlock(preflightUsed, compaction) && compactAllowed) || compactForHeap) {
         const preflightEstimate = beforeCompaction();
         opts.onBeforeCompaction?.();
         const outcome = await maybeCompact(
@@ -695,8 +661,6 @@ export async function* runAgent(opts: RunAgentOptions): AsyncGenerator<AgentEven
           opts.compactionProvider,
           signal,
           compaction?.preserveThinking ?? false,
-          opts.system,
-          toAnthropicTools(opts.allowedTools),
           // 只有堆压力才 force：它是与 token 占用无关的压缩理由。
           // 另一条 shouldBlock 路径不 force——blockRatio 高于 triggerRatio，
           // shouldCompact 本来就成立，不需要绕门。
@@ -710,18 +674,15 @@ export async function* runAgent(opts: RunAgentOptions): AsyncGenerator<AgentEven
           // 真实锚点白白丢掉；而旧快照的 measuredLength 指向压缩前长度，直接用会漏算。
           const scaledUsed = scaledUsedAfterCompaction(preflightUsed, preflightEstimate);
           lastUsage = { total: scaledUsed, measuredLength: messages.length, measured: false, envelope: usageEnvelope };
-          yield { type: 'notice', message: t('loop.autoCompacted') };
+          yield { type: 'notice', compaction: true, message: t('loop.autoCompacted') };
           yield { type: 'usage', totalTokens: scaledUsed, measuredLength: messages.length };
-          // 单调守卫记账：记下这次压完的占用，下一轮据此判断「有没有涨」。
-          // 仍超阈值时只提示、不关闭自动压缩——历史继续增长会让占用越过这条线，
-          // 届时压缩恢复（旧实现在这里置布尔饱和，一置就是整个 run）。
           lastCompactedUsed = scaledUsed;
           if (shouldCompact(scaledUsed, compaction)) {
-            yield { type: 'notice', message: t('loop.overflow.noCompact') };
+            yield { type: 'notice', compaction: true, message: t('loop.compactHigh') };
           }
         } else if (outcome.attemptedButFailed) {
           compactionBroken = true;
-          yield { type: 'notice', message: t('loop.compactFailed') };
+          yield { type: 'notice', compaction: true, message: t('loop.compactFailed') };
         }
       } else if (compactAllowed && shouldCompact(preflightUsed, compaction) && compactionCount < (compaction.maxCompactionPerTurn ?? Infinity)) {
         const preflightEstimate = beforeCompaction();
@@ -738,8 +699,6 @@ export async function* runAgent(opts: RunAgentOptions): AsyncGenerator<AgentEven
           opts.compactionProvider,
           signal,
           compaction?.preserveThinking ?? false,
-          opts.system,
-          toAnthropicTools(opts.allowedTools),
         );
         if (outcome.acted) {
           compactionCount++;
@@ -749,22 +708,22 @@ export async function* runAgent(opts: RunAgentOptions): AsyncGenerator<AgentEven
           // 真实锚点白白丢掉；而旧快照的 measuredLength 指向压缩前长度，直接用会漏算。
           const scaledUsed = scaledUsedAfterCompaction(preflightUsed, preflightEstimate);
           lastUsage = { total: scaledUsed, measuredLength: messages.length, measured: false, envelope: usageEnvelope };
-          yield { type: 'notice', message: t('loop.autoCompacted') };
+          yield { type: 'notice', compaction: true, message: t('loop.autoCompacted') };
           yield { type: 'usage', totalTokens: scaledUsed, measuredLength: messages.length };
           // 单调守卫记账（理由同上面 blockRatio 分支）：只记录，不关闭自动压缩。
           lastCompactedUsed = scaledUsed;
           if (shouldCompact(scaledUsed, compaction)) {
-            yield { type: 'notice', message: t('loop.overflow.noCompact') };
+            yield { type: 'notice', compaction: true, message: t('loop.compactHigh') };
           }
         } else if (outcome.attemptedButFailed) {
           compactionBroken = true;
-          yield { type: 'notice', message: t('loop.compactFailed') };
+          yield { type: 'notice', compaction: true, message: t('loop.compactFailed') };
         }
-      } else if (shouldCompact(preflightUsed, compaction) && compactionCount >= (compaction.maxCompactionPerTurn ?? Infinity)) {
+      } else if (compactAllowed && shouldCompact(preflightUsed, compaction) && compactionCount >= (compaction.maxCompactionPerTurn ?? Infinity)) {
         // 达到 maxCompactionPerTurn 上限。这是**本 turn** 的配额用完，不是「压不动」，
         // 所以不置任何跨回合标记——下一轮重新计数，压缩照常可用。
         // （旧实现在这里置布尔饱和，等于把「本 turn 次数用尽」误当成「本 run 永久饱和」。）
-        yield { type: 'notice', message: t('loop.overflow.noCompact') };
+        yield { type: 'notice', compaction: true, message: t('loop.overflow.noCompact') };
       }
     }
     // 每回合重新组装 tools：tool_search 等动态注册的工具（DYNAMIC_TOOLS）在下一回合
@@ -1006,8 +965,6 @@ export async function* runAgent(opts: RunAgentOptions): AsyncGenerator<AgentEven
           { maxTokens: userMaxTokens },
           signal,
           compaction?.preserveThinking ?? false,
-          opts.system,
-          toAnthropicTools(opts.allowedTools),
         );
         if (compacted !== messages) {
           replaceMessages(messages, compacted);
@@ -1050,7 +1007,7 @@ export async function* runAgent(opts: RunAgentOptions): AsyncGenerator<AgentEven
         // 但只记「这次没压动」，不关闭本 run 的自动压缩：历史继续增长会让占用越过这条线，
         // 届时压缩恢复。旧实现在这里置布尔饱和，等于把一次无效压缩升级成永久失效。
         lastCompactedUsed = overflowScaledUsed;
-        yield { type: 'notice', message: t('loop.overflow.retried') };
+        yield { type: 'notice', compaction: true, message: t('loop.overflow.retried') };
         // 状态栏刷新：本分支此前**漏了**这一条，导致保命压缩后占用数字仍停在压缩前的
         // 旧值，用户看到「提示压缩了、数字没动」，进而怀疑压缩没生效。循环内压缩分支
         // 早已这么做并写了注释说明理由，两条压缩路径的显示口径必须一致。

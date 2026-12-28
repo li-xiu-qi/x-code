@@ -195,17 +195,17 @@ const TOOL_WITH_IMAGE: DisplayItem = {
 
 describe('sixel 缩略图渲染链路', () => {
   let h: Awaited<ReturnType<typeof makeChat>> | undefined;
-  const prevProtocol = process.env.STEP_CODE_IMAGE_PROTOCOL;
+  const prevProtocol = process.env.X_CODE_IMAGE_PROTOCOL;
 
   beforeEach(async () => {
-    process.env.STEP_CODE_IMAGE_PROTOCOL = 'sixel';
+    process.env.X_CODE_IMAGE_PROTOCOL = 'sixel';
     h = await makeChat();
   });
   afterEach(async () => {
     await h?.cleanup();
     h = undefined;
-    if (prevProtocol === undefined) delete process.env.STEP_CODE_IMAGE_PROTOCOL;
-    else process.env.STEP_CODE_IMAGE_PROTOCOL = prevProtocol;
+    if (prevProtocol === undefined) delete process.env.X_CODE_IMAGE_PROTOCOL;
+    else process.env.X_CODE_IMAGE_PROTOCOL = prevProtocol;
   });
 
   it('尾块里的图片行不被宽度截断，每行都是完整序列（有 ST 结尾）', async () => {

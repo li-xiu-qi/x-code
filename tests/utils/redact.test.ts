@@ -124,13 +124,13 @@ describe('redactPaths', () => {
     expect(redactPaths(`the ${VAULT_DIR} repo`)).toContain('VAULT');
   });
 
-  it('替换 .step-code 和 .pi 目录中的用户名', () => {
-    expect(redactPaths('C:\\Users\\user\\.step-code\\config.toml')).not.toContain('C:\\Users\\user');
+  it('替换 .x-code 和 .pi 目录中的用户名', () => {
+    expect(redactPaths('C:\\Users\\user\\.x-code\\config.toml')).not.toContain('C:\\Users\\user');
     expect(redactPaths('C:\\Users\\user\\.pi\\agent')).not.toContain('C:\\Users\\user');
   });
 
   it('不触碰非知识库路径', () => {
-    const clean = 'C:\\Users\\user\\Documents\\projects\\CodeProjects\\step-code\\src\\cli.ts';
+    const clean = 'C:\\Users\\user\\Documents\\projects\\CodeProjects\\x-code\\src\\cli.ts';
     expect(redactPaths(clean)).toBe(clean);
   });
 
@@ -195,7 +195,7 @@ describe('redactWireLineVendor', () => {
       message: {
         message: {
           content: [
-            { type: 'tool_use', id: 'tu_3', name: 'read_file', input: { path: 'C:\\Users\\user\\Documents\\projects\\CodeProjects\\step-code\\src\\cli.ts' } },
+            { type: 'tool_use', id: 'tu_3', name: 'read_file', input: { path: 'C:\\Users\\user\\Documents\\projects\\CodeProjects\\x-code\\src\\cli.ts' } },
             { type: 'tool_result', tool_use_id: 'tu_3', content: 'source code content' },
           ],
         },

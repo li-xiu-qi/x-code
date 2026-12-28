@@ -19,7 +19,7 @@ afterEach(() => {
 });
 
 const mk = (): SessionQueueStore => {
-  const dir = mkdtempSync(join(tmpdir(), 'stepcode-squeue-'));
+  const dir = mkdtempSync(join(tmpdir(), 'xcode-squeue-'));
   tmpDirs.push(dir);
   return new SessionQueueStore(dir);
 };
@@ -54,7 +54,7 @@ describe('SessionQueueStore 基础投递与消费', () => {
   });
 
   it('已消费消息保留在文件里（审计）', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'stepcode-squeue-'));
+    const dir = mkdtempSync(join(tmpdir(), 'xcode-squeue-'));
     tmpDirs.push(dir);
     const q = new SessionQueueStore(dir);
     q.enqueue('B', 'A', '留痕');

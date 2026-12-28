@@ -27,23 +27,23 @@ When generating a commit message, follow these rules:
 - Allowed type values: feat / fix / docs / refactor / test / chore
 ```
 
-`name` and `description` are required (`name` is limited to lowercase letters, digits, `-` and `_`). The body supports placeholders: `$ARGUMENTS` (all arguments), `$0`–`$9` (the n-th whitespace-separated token), and `${STEP_SKILL_DIR}` (the absolute path of the skill directory, useful for referencing reference files or scripts sitting next to the skill).
+`name` and `description` are required (`name` is limited to lowercase letters, digits, `-` and `_`). The body supports placeholders: `$ARGUMENTS` (all arguments), `$0`–`$9` (the n-th whitespace-separated token), and `${X_CODE_SKILL_DIR}` (the absolute path of the skill directory, useful for referencing reference files or scripts sitting next to the skill).
 
 ### Load paths and precedence
 
 In scan order, a later source overrides an earlier one with the same name (specific beats general, native beats compatibility):
 
 1. Builtin: shipped with the package, lowest precedence (for example `update-config`)
-2. User level: `~/.step-code/skills/`
+2. User level: `~/.x-code/skills/`
 3. Project level (compatibility directory): `<project>/.agents/skills/`, a directory convention shared with other CLIs
-4. Project level (native directory): `<project>/.step-code/skills/`
+4. Project level (native directory): `<project>/.x-code/skills/`
 5. Extra directories: `extra_skill_dirs` in config.toml
 6. Plugin-provided: highest precedence
 
 Only one copy of a given skill name survives, so the listing has no duplicates; when two directories hold a skill with the same name, the higher-precedence one takes effect. When such an override happens, the conflict list is reported explicitly at startup and after a reload: which source was used and what it overrode, so an old version never silently shadows a newer one.
 
 ```toml
-# ~/.step-code/config.toml: append your private skill directory alongside the defaults
+# ~/.x-code/config.toml: append your private skill directory alongside the defaults
 extra_skill_dirs = ["~/my-private-skills"]
 ```
 
@@ -62,7 +62,7 @@ If name conflicts exist after the reload, they are reported together with the re
 ### Excluding by name
 
 ```toml
-# ~/.step-code/config.toml: never load a skill with this name, whatever its source
+# ~/.x-code/config.toml: never load a skill with this name, whatever its source
 disabled_skills = ["team-noisy-skill"]
 ```
 
@@ -73,7 +73,7 @@ Filtering happens after the merge, so project-level, user-level, extra-directory
 `disabled_skills` means "never load". If you only want to keep a skill out of the resident system prompt while still allowing on-demand activation, use `skill_direct` or `skill_routing_map`:
 
 ```toml
-# ~/.step-code/config.toml: only these three enter the resident listing
+# ~/.x-code/config.toml: only these three enter the resident listing
 skill_direct = ["ai-output-guide", "notes", "dev-session"]
 ```
 
@@ -131,11 +131,11 @@ Main-session `.wire.jsonl` and subagent `.full.jsonl` logs are the source of tru
 
 ## Plugins
 
-A plugin is a mechanism for packaging and distributing extensions: a directory that declares which capabilities it provides, with the host never executing the plugin's own code. Place it under `~/.step-code/plugins/<plugin-name>/`:
+A plugin is a mechanism for packaging and distributing extensions: a directory that declares which capabilities it provides, with the host never executing the plugin's own code. Place it under `~/.x-code/plugins/<plugin-name>/`:
 
 ```
 my-plugin/
-└── .step-code-plugin/
+└── .x-code-plugin/
     └── plugin.json     # plugin manifest
 ```
 
@@ -148,7 +148,7 @@ Beyond `name` / `version` / `description`, `plugin.json` can declare eight kinds
 | `skills` | Skill directory | Merged into skill loading at the highest precedence |
 | `agents` | Agent definition directory (`.md` files with YAML frontmatter) | Each file becomes a sub-agent type registered under `<pluginId>:<name>` |
 | `mcpServers` | MCP server config (stdio, same schema as mcp.json) | Merged into MCP loading; runtime names are force-prefixed with `<pluginId>:<server>` for isolation |
-| `hooks` | Hooks config (the same four fields as `[[hooks]]`) | Merged into the hooks engine; the command's working directory is fixed to the plugin root and `STEP_CODE_PLUGIN_ROOT` is injected |
+| `hooks` | Hooks config (the same four fields as `[[hooks]]`) | Merged into the hooks engine; the command's working directory is fixed to the plugin root and `X_CODE_PLUGIN_ROOT` is injected |
 | `commands` | Markdown prompt templates (frontmatter can override name/description, the body supports `$ARGUMENTS`) | Registered as slash commands under the forced namespace `<pluginId>:<command-name>` |
 | `sessionStart` | Auto-activate a skill when a new session starts | The named skill's SKILL.md is injected into session context on startup |
 | `systemPrompt` | Inline system prompt text (or file path via `systemPromptPath`) | Appended to the system prompt section on every turn |
@@ -160,11 +160,11 @@ Executable fields (tools/apps/bootstrap and similar) are recognized and ignored:
 
 ```json
 {
-  "name": "step-code-plan",
+  "name": "x-code-plan",
   "version": "1.0.0",
   "description": "Planning workflow: plan agent + review rules",
   "agents": ["./agents/"],
-  "sessionStart": { "skill": "step-code-skill-governance" },
+  "sessionStart": { "skill": "x-code-skill-governance" },
   "systemPrompt": "You are a planning specialist. Break down tasks into executable steps before writing any code.",
   "commands": ["./commands/audit.md"],
   "mcpServers": {
@@ -182,7 +182,7 @@ A plugin is the right unit when you want to ship a **coherent capability bundle*
 
 - You want to distribute a team convention (skills + agents + review rules): build a plugin
 - You want to package a third-party tool with its docs and commands: build a plugin
-- You just need a single skill or command: drop it in `.step-code/skills/` or `.step-code/commands/` directly
+- You just need a single skill or command: drop it in `.x-code/skills/` or `.x-code/commands/` directly
 
 ### Installing and managing
 
@@ -197,7 +197,7 @@ Use the `/plugin` command (see also [Interactive use](./interactive.md)):
 /plugin info <id>            # show details
 ```
 
-Enabled/disabled state is recorded in `~/.step-code/plugins.json` (which stores the disabled set). A broken plugin whose manifest fails to parse is listed with an error state but does not break startup. Enable/disable changes take effect after `/new` or a restart, as prompted.
+Enabled/disabled state is recorded in `~/.x-code/plugins.json` (which stores the disabled set). A broken plugin whose manifest fails to parse is listed with an error state but does not break startup. Enable/disable changes take effect after `/new` or a restart, as prompted.
 
 Installation copies rather than symlinks, so moving or deleting the plugin source directory does not affect the installed copy; the trade-off is that updating means reinstalling.
 
@@ -206,7 +206,7 @@ Installation copies rather than symlinks, so moving or deleting the plugin sourc
 Connect to external MCP servers (over stdio) to bring external tools into x-code:
 
 ```json
-// ~/.step-code/mcp.json
+// ~/.x-code/mcp.json
 {
   "mcpServers": {
     "my-server": {

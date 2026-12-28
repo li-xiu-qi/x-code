@@ -26,7 +26,7 @@ let store: SessionStore;
 const cwd = 'C:/some/project';
 
 beforeEach(() => {
-  base = mkdtempSync(join(tmpdir(), 'stepcode-datechange-'));
+  base = mkdtempSync(join(tmpdir(), 'xcode-datechange-'));
   store = new SessionStore(base);
 });
 

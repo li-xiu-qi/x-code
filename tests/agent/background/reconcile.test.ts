@@ -8,7 +8,7 @@ import { notifyDedupKey } from '../../../src/agent/wirelog.js';
 let tasksDir: string;
 
 beforeEach(() => {
-  tasksDir = mkdtempSync(join(tmpdir(), 'stepcode-tasks-'));
+  tasksDir = mkdtempSync(join(tmpdir(), 'xcode-tasks-'));
 });
 
 afterEach(() => {
@@ -220,8 +220,8 @@ describe('终态任务公开视图', () => {
  */
 describe('BackgroundManager 换绑 tasksDir（/new /fork /resume 路径）', () => {
   it('换绑后：旧目录的任务不在新管理器内存列表中（/fork 语义：旧会话在 fork 前已持久化，新管理器只认新目录）', () => {
-    const dirA = mkdtempSync(join(tmpdir(), 'stepcode-sessionA-'));
-    const dirB = mkdtempSync(join(tmpdir(), 'stepcode-sessionB-'));
+    const dirA = mkdtempSync(join(tmpdir(), 'xcode-sessionA-'));
+    const dirB = mkdtempSync(join(tmpdir(), 'xcode-sessionB-'));
     // 旧会话（dirA）在 fork 前已有一个运行中任务
     const oldMgr = new BackgroundManager(10, { tasksDir: dirA });
     const oldId = oldMgr.startTask('旧会话·编译', Promise.resolve({ output: 'done', ok: true }));
@@ -234,8 +234,8 @@ describe('BackgroundManager 换绑 tasksDir（/new /fork /resume 路径）', () 
   });
 
   it('换绑后：新任务落到新 tasksDir 而非旧目录（/new 与 /fork 共用同一换绑语义）', async () => {
-    const dirA = mkdtempSync(join(tmpdir(), 'stepcode-sessionA-'));
-    const dirB = mkdtempSync(join(tmpdir(), 'stepcode-sessionB-'));
+    const dirA = mkdtempSync(join(tmpdir(), 'xcode-sessionA-'));
+    const dirB = mkdtempSync(join(tmpdir(), 'xcode-sessionB-'));
     const oldMgr = new BackgroundManager(10, { tasksDir: dirA });
     const newMgr = new BackgroundManager(10, { tasksDir: dirB });
     const newId = newMgr.startTask('新会话·lint', Promise.resolve({ output: 'ok', ok: true }));
@@ -251,8 +251,8 @@ describe('BackgroundManager 换绑 tasksDir（/new /fork /resume 路径）', () 
   });
 
   it('换绑后 reconcile 只扫描新 tasksDir，不把旧目录的任务误标 lost（/resume 才走对账，/new /fork 不触发；此处仅验证扫描范围正确）', () => {
-    const dirA = mkdtempSync(join(tmpdir(), 'stepcode-sessionA-'));
-    const dirB = mkdtempSync(join(tmpdir(), 'stepcode-sessionB-'));
+    const dirA = mkdtempSync(join(tmpdir(), 'xcode-sessionA-'));
+    const dirB = mkdtempSync(join(tmpdir(), 'xcode-sessionB-'));
     // 在旧目录遗留一个 running 任务
     mkdirSync(join(dirA, 'orphan-task'), { recursive: true });
     writeFileSync(join(dirA, 'orphan-task', 'meta.json'), JSON.stringify({
@@ -271,8 +271,8 @@ describe('BackgroundManager 换绑 tasksDir（/new /fork /resume 路径）', () 
   });
 
   it('/resume 换绑语义对照：reconcile 会扫描新目录并将旧目录遗留 running 标 lost（与 /new /fork 的「不扫描旧目录」区分）', () => {
-    const dirOld = mkdtempSync(join(tmpdir(), 'stepcode-old-'));
-    const dirResumed = mkdtempSync(join(tmpdir(), 'stepcode-resumed-'));
+    const dirOld = mkdtempSync(join(tmpdir(), 'xcode-old-'));
+    const dirResumed = mkdtempSync(join(tmpdir(), 'xcode-resumed-'));
     // 遗留 running 任务在即将恢复的会话目录中（resume 路径会扫描到）
     mkdirSync(join(dirResumed, 'dead-task'), { recursive: true });
     writeFileSync(join(dirResumed, 'dead-task', 'meta.json'), JSON.stringify({

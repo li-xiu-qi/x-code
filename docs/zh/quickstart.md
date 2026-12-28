@@ -23,9 +23,9 @@ Step 模型的 API key 在[阶跃开放平台](https://platform.stepfun.com)获�
 
 ```bash
 # 方式一：环境变量（推荐，立即可用）
-export STEP_CODE_API_KEY='your-key'
+export X_CODE_API_KEY='your-key'
 
-# 方式二：写入 ~/.step-code/config.toml（持久化）
+# 方式二：写入 ~/.x-code/config.toml（持久化）
 #   [providers.stepfun]
 #   type = "stepfun"
 #   api_key = "<your-key>"

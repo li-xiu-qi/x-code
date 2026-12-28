@@ -12,10 +12,10 @@ import {
 } from '../../src/utils/logger.js';
 
 let dir: string;
-const logFile = (): string => join(dir, 'step-code.log');
+const logFile = (): string => join(dir, 'x-code.log');
 
 beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), 'stepcode-log-'));
+  dir = mkdtempSync(join(tmpdir(), 'xcode-log-'));
   resetLoggerForTest();
   configureLogger({ mode: 'tui', dir });
 });
@@ -65,9 +65,9 @@ describe('logger 环形缓冲', () => {
 });
 
 describe('logger 级别过滤', () => {
-  it('默认（无 STEP_CODE_DEBUG）不记 debug 级', () => {
-    // 测试进程默认未设 STEP_CODE_DEBUG=1，debug 应被过滤
-    const hasDebugEnv = process.env['STEP_CODE_DEBUG'] === '1';
+  it('默认（无 X_CODE_DEBUG）不记 debug 级', () => {
+    // 测试进程默认未设 X_CODE_DEBUG=1，debug 应被过滤
+    const hasDebugEnv = process.env['X_CODE_DEBUG'] === '1';
     logDebug('debug-should-drop');
     logInfo('info-kept');
     const dump = dumpLogBuffer();

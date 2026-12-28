@@ -1,5 +1,5 @@
 /**
- * esbuild 单文件 bundle：把 tsc 产物 dist/main.js 打成零依赖单文件 ESM dist-bundle/step.mjs。
+ * esbuild 单文件 bundle：把 tsc 产物 dist/main.js 打成零依赖单文件 ESM dist-bundle/x-code.bundle.mjs。
  * 用途：SEA exe 的前置输入，也顺带提供「单文件直接 node 跑」的分发形态。
  * 前置：先跑 `npm run build`（build:bundle 脚本已串联）。项目零原生模块、无 external，
  * 全量打包（Ink 时代为它的可选 devtools 依赖打的空桩已随 Ink 一并移除）。
@@ -18,7 +18,7 @@ console.log(`build-info 注入: ${buildInfo.commit}${buildInfo.dirty ? '+dirty' 
 
 await build({
   entryPoints: [join(root, 'dist/main.js')],
-  outfile: join(root, 'dist-bundle/step.mjs'),
+  outfile: join(root, 'dist-bundle/x-code.bundle.mjs'),
   bundle: true,
   platform: 'node',
   format: 'esm',
@@ -30,7 +30,7 @@ await build({
     js: "import { createRequire as __bannerCreateRequire } from 'node:module'; const require = __bannerCreateRequire(import.meta.url);",
   },
   // 两项 define 必须写在同一个对象里。**曾经它们分成两个 `define:` 键**，而对象字面量后键
-  // 覆盖前键——`__STEP_BUILD_INFO__` 因此从未真正注入过，bundle 与 SEA 产物只能退回读
+  // 覆盖前键——`__X_CODE_BUILD_INFO__` 因此从未真正注入过，bundle 与 SEA 产物只能退回读
   // sidecar（SEA 里根本读不到），`--version` 与欢迎框的构建标识静默丢失。合并即修复。
   //
   // process.env.NODE_ENV → "production"：Ink 时代它是纵深防御，防 react 与 react-reconciler
@@ -39,7 +39,7 @@ await build({
   // `??= 'production'`）在三条分发路径上行为一致，且第三方依赖里按 NODE_ENV 分支的代码
   // （开发期告警、额外校验）在产物中被静态消除。
   define: {
-    __STEP_BUILD_INFO__: JSON.stringify(JSON.stringify(buildInfo)),
+    __X_CODE_BUILD_INFO__: JSON.stringify(JSON.stringify(buildInfo)),
     'process.env.NODE_ENV': '"production"',
     // sixel 包的 upng.js 用 `module.exports = UPNG = {}` 隐式全局赋值，ESM 严格模式下
     // 抛 ReferenceError。define 把裸 UPNG 替换为 globalThis.UPNG，赋值合法且不影响
@@ -70,4 +70,4 @@ await build({
 });
 
 await copyFile(join(root, 'scripts/x-code.mjs'), join(root, 'dist-bundle/x-code.mjs'));
-console.log('bundle 完成: dist-bundle/step.mjs');
+console.log('bundle 完成: dist-bundle/x-code.bundle.mjs');

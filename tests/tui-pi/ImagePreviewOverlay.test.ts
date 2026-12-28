@@ -168,8 +168,8 @@ describe('ImagePreviewOverlay 渲染结构', () => {
   });
 
   it('宽图适配使用实际可用像素宽度，不在浮层里二次缩小', () => {
-    const previous = process.env.STEP_CODE_IMAGE_PROTOCOL;
-    process.env.STEP_CODE_IMAGE_PROTOCOL = 'sixel';
+    const previous = process.env.X_CODE_IMAGE_PROTOCOL;
+    process.env.X_CODE_IMAGE_PROTOCOL = 'sixel';
     try {
       const { overlay } = makeOverlay(gradient(999, 366));
       const lines = overlay.renderAt(100, 40);
@@ -179,8 +179,8 @@ describe('ImagePreviewOverlay 渲染结构', () => {
       expect(raster).not.toBeNull();
       expect(Number(raster![1])).toBe(819); // 91 格 × 9px，无额外两列损耗
     } finally {
-      if (previous === undefined) delete process.env.STEP_CODE_IMAGE_PROTOCOL;
-      else process.env.STEP_CODE_IMAGE_PROTOCOL = previous;
+      if (previous === undefined) delete process.env.X_CODE_IMAGE_PROTOCOL;
+      else process.env.X_CODE_IMAGE_PROTOCOL = previous;
     }
   });
 

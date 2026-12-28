@@ -19,7 +19,7 @@ function attachmentsDir(): string {
 }
 
 beforeEach(() => {
-  base = mkdtempSync(join(tmpdir(), 'stepcode-att-'));
+  base = mkdtempSync(join(tmpdir(), 'xcode-att-'));
   store = new AttachmentStore(base);
 });
 

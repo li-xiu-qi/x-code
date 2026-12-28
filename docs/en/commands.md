@@ -5,7 +5,7 @@
 
 # Command System
 
-Step Code commands go beyond slash commands and tool calls. You can define your own commands in markdown files, make them appear in the `/` menu, activate them via trigger words, and even invoke skills. This page explains the full custom command format, load locations, and how rule files work with `/review`.
+X Code commands go beyond slash commands and tool calls. You can define your own commands in markdown files, make them appear in the `/` menu, activate them via trigger words, and even invoke skills. This page explains the full custom command format, load locations, and how rule files work with `/review`.
 
 ## Table of Contents
 
@@ -22,8 +22,8 @@ Place markdown files in the following locations and they are auto-loaded into th
 
 | Location | Scope | Priority |
 |----------|-------|----------|
-| `.step-code/commands/builtin/*.md` | Project-level (shipped with the repo) | 100 |
-| `~/.step-code/commands/*.md` | User-level (cross-project) | 50 |
+| `.x-code/commands/builtin/*.md` | Project-level (shipped with the repo) | 100 |
+| `~/.x-code/commands/*.md` | User-level (cross-project) | 50 |
 
 When commands share the same name: user-level overrides project-level. Built-in commands cannot be fully shadowed by user-level — both load, user-level wins on match.
 
@@ -44,7 +44,7 @@ allowedTools:                    # Optional: restrict available tools
   - bash
 model: reasoning-heavy          # Optional: override model (used by pipeline)
 output: inline                  # inline | file
-outputPath: .step-code/plans/{date}-{slug}.md  # Required when output: file
+outputPath: .x-code/plans/{date}-{slug}.md  # Required when output: file
 priority: 100                   # Sort weight, higher = earlier
 params:                         # Optional: key-value pairs passed to handler
   key: value
@@ -140,8 +140,8 @@ Calling `/notes` or typing "notes" activates the `notes` skill.
 ## Load Locations and Priority
 
 ```
-Project-level .step-code/commands/builtin/    priority: 100 (built-in)
-User-level     ~/.step-code/commands/          priority: 50
+Project-level .x-code/commands/builtin/    priority: 100 (built-in)
+User-level     ~/.x-code/commands/          priority: 50
 ```
 
 Load order:
@@ -162,7 +162,7 @@ Matching user input against the `triggers` list:
 
 ## Review Rule Files
 
-In addition to built-in rules, `/review` loads rule files under `.step-code/review/rules/*.md`.
+In addition to built-in rules, `/review` loads rule files under `.x-code/review/rules/*.md`.
 
 ### Rule File Format
 
@@ -197,12 +197,12 @@ The following rules are always active unless a custom rule with `override: true`
 ### Rule Stacking Order
 
 1. Built-in security rules (lowest priority)
-2. `.step-code/review/rules/*.md` (activated by matching `paths` in frontmatter)
+2. `.x-code/review/rules/*.md` (activated by matching `paths` in frontmatter)
 3. Extra rule files specified by the user via parameters (highest priority)
 
 ### Usage Example
 
-Suppose your project convention requires "all async functions must have error handling". Create `.step-code/review/rules/error-handling.md`:
+Suppose your project convention requires "all async functions must have error handling". Create `.x-code/review/rules/error-handling.md`:
 
 ```yaml
 ---

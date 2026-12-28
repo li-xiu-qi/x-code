@@ -30,7 +30,7 @@ const COMPACTION_SUMMARY_MIN_RATIO = 0.02;
 
 /**
  * 全量压缩摘要最大尝试次数。每次失败后收缩输入（丢弃最老消息 + 其后的孤儿 tool_result），
- * 按 empty/truncated 重试循环处理（同类实现常取 5 次；step-code 已有 user_verbatim
+ * 按 empty/truncated 重试循环处理（同类实现常取 5 次；x-code 已有 user_verbatim
  * 保真兜底，取 3 次够用且少烧摘要调用）。
  */
 const COMPACTION_MAX_RETRIES = 3;
@@ -823,6 +823,46 @@ const SUMMARY_INSTRUCTION = [
   '仅在有未完成工作时交代下一步和依赖。对照实际结果核实旧清单。省略无关项，不为凑齐栏目添加内容。',
 ].join('\n');
 
+// 压缩后的工具文本共享预算。按从小到大分配，短结果用剩的额度留给长结果。
+// 图片、调用 ID、错误标记和用户原话保持原样。新数组仅在确实裁剪时创建。
+function trimRecent(tail: StoredMessage[]): StoredMessage[] {
+  const sizes: number[] = [];
+  for (const { message } of tail) {
+    if (message.role !== 'user' || !Array.isArray(message.content)) continue;
+    for (const block of message.content) {
+      if (block.type !== 'tool_result') continue;
+      if (typeof block.content === 'string') sizes.push(estimateTextTokens(block.content));
+      else for (const part of block.content ?? []) if (part.type === 'text') sizes.push(estimateTextTokens(part.text));
+    }
+  }
+  let budget = 7680;
+  let left = sizes.length;
+  for (const size of sizes.sort((a, b) => a - b)) {
+    if (size * left > budget) break;
+    budget -= size;
+    left--;
+  }
+  if (!left) return tail;
+  const limit = Math.max(128, Math.floor(budget / left));
+  const trim = (text: string) => {
+    if (estimateTextTokens(text) <= limit) return text;
+    const chars = limit - 64;
+    const head = Math.floor(chars * 0.75);
+    return text.slice(0, head) + '\n[… ' + MICRO_PRUNE_MARKER_HEAD + ' …]\n' + text.slice(head - chars);
+  };
+  return tail.map(sm => {
+    const msg = sm.message;
+    if (msg.role !== 'user' || !Array.isArray(msg.content)) return sm;
+    const content = msg.content.map(block => {
+      if (block.type !== 'tool_result' || !block.content) return block;
+      const body = typeof block.content === 'string' ? trim(block.content) :
+        block.content.map(part => part.type === 'text' ? { ...part, text: trim(part.text) } : part);
+      return { ...block, content: body };
+    });
+    return { ...sm, message: { ...msg, content } };
+  });
+}
+
 /**
  * 全量压缩：把除最近 keepRecent 条外的较旧对话交给模型总结成一段 handoff 摘要，
  * 用「用户原话保真块 + 摘要」替换被压缩部分，保留最近消息。需要一次模型调用。
@@ -832,7 +872,7 @@ const SUMMARY_INSTRUCTION = [
  * （模型读完原话后最后看到的是「怎么继续」，注意力落在行动上）。
  *
  * 切点经 safeCutoff 校正，绝不拆散 tool_use↔tool_result。
- * 若无可压缩内容、无安全切点或摘要失败，原样返回（返回同引用，供调用方判断未压缩）。
+ * 历史过短或无安全切点时仅处理超预算的工具文本。没有改写时返回原引用。
  * model 为压缩摘要专用模型覆盖（大小模型协同），省略时用 provider 构造模型。
  * userBudget 覆盖用户原话保真预算（省略 = COMPACT_USER_MESSAGE_MAX_TOKENS）。
  *
@@ -853,16 +893,6 @@ export async function fullCompact(
   userBudget?: { maxTokens?: number; headTokens?: number },
   signal?: AbortSignal,
   preserveThinking = false,
-  /**
-   * 父会话的实际 system prompt。省略 = 用内置 SUMMARY_SYSTEM（旧行为）。
-   * 传入真实 system prompt 使压缩请求的前缀与父会话同构 → 命中 prompt cache，降低压缩成本。
-   */
-  systemPrompt?: string,
-  /**
-   * 父会话的工具定义（精简版即可）。省略 = 空数组（旧行为）。
-   * 传入工具定义使前缀更稳定，提升 cache 命中率。
-   */
-  tools?: unknown[],
 ): Promise<StoredMessage[]> {
   /**
    * 中断判定统一走这里读实时值。
@@ -875,14 +905,14 @@ export async function fullCompact(
   // 进门即已中断：不发请求，原样返回（历史零改动）
   if (aborted()) return messages;
   const desired = messages.length - keepRecent;
-  if (desired <= 1) return messages; // 太短，不值得压缩
+  if (desired <= 1) return trimRecent(messages);
   const cutoff = safeCutoff(messages, desired);
   // 没有安全切点，或安全切点会把最近消息压光 → 放弃（宁可不压，也不产生孤儿 tool_result）
-  if (cutoff <= 1 || cutoff >= messages.length) return messages;
+  if (cutoff <= 1 || cutoff >= messages.length) return trimRecent(messages);
   const older = messages.slice(0, cutoff);
-  const recent = messages.slice(cutoff);
+  const recent = trimRecent(messages.slice(cutoff));
 
-  // 用户原话保真：只取被压缩掉的 older 段（recent 段本身完整保留，无需重复占预算）
+  // 用户原话保真：只取被压缩掉的 older 段（recent 段用户原话完整保留，无需重复占预算）
   const selection = selectCompactionUserMessages(
     older,
     userBudget?.maxTokens ?? COMPACT_USER_MESSAGE_MAX_TOKENS,
@@ -924,8 +954,8 @@ export async function fullCompact(
     let candidate: string;
     try {
       const stream = provider.stream({
-        system: systemPrompt ?? SUMMARY_SYSTEM,
-        tools: (tools ?? []) as Anthropic.Tool[],
+        system: SUMMARY_SYSTEM,
+        tools: [],
         messages: [{ role: 'user', content: summaryPrompt }],
         model,
         // 压缩摘要压到最低思考档：摘要是机械交接任务，不需要推理深度；更关键的是
@@ -938,6 +968,11 @@ export async function fullCompact(
         signal,
       });
       const final: Anthropic.Message = await stream.finalMessage();
+      // 历史中的指令和工具调用仅是摘要素材，不能把继续执行任务的回复当成交接。
+      if (final.stop_reason === 'tool_use' || final.content.some((block) => block.type === 'tool_use')) {
+        logError('[compaction] 摘要返回工具调用，丢弃并重试');
+        continue;
+      }
       candidate = final.content
         .filter((b): b is Anthropic.TextBlock => b.type === 'text')
         .map((b) => b.text)

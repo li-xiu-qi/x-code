@@ -9,7 +9,7 @@ import { expect, it } from 'vitest';
 
 it('negotiates ACP and switches the model before connecting to a provider or slow MCP server', async () => {
   const workspace = mkdtempSync(join(tmpdir(), 'step-acp-startup-'));
-  const configDir = join(workspace, '.step-code');
+  const configDir = join(workspace, '.x-code');
   const mcpStarted = join(workspace, 'mcp-started');
   const mcpEntry = join(workspace, 'slow-mcp.cjs');
   mkdirSync(configDir);
@@ -38,7 +38,7 @@ it('negotiates ACP and switches the model before connecting to a provider or slo
     'acp_efforts = []',
   ].join('\n'));
 
-  const builtEntry = process.env.STEP_CODE_ACP_TEST_ENTRY;
+  const builtEntry = process.env.X_CODE_ACP_TEST_ENTRY;
   const entry = builtEntry ?? fileURLToPath(new URL('../../src/main.ts', import.meta.url));
   const loaderArgs = builtEntry ? [] : ['--import', import.meta.resolve('tsx')];
   const agent = spawn(process.execPath, [
@@ -49,15 +49,15 @@ it('negotiates ACP and switches the model before connecting to a provider or slo
       ...process.env,
       HOME: workspace,
       USERPROFILE: workspace,
-      STEP_CODE_MAX_HEAP_MB: '4096',
-      STEP_CODE_API_KEY: undefined,
+      X_CODE_MAX_HEAP_MB: '4096',
+      X_CODE_API_KEY: undefined,
       OPENAI_API_KEY: undefined,
       ANTHROPIC_API_KEY: undefined,
-      STEP_CODE_PROVIDER: undefined,
-      STEP_CODE_BASE_URL: undefined,
-      STEP_CODE_MODEL: undefined,
-      STEP_CODE_PROFILE: 'coding',
-      STEP_CODE_ACP_SESSION_DIR: join(workspace, 'sessions'),
+      X_CODE_PROVIDER: undefined,
+      X_CODE_BASE_URL: undefined,
+      X_CODE_MODEL: undefined,
+      X_CODE_PROFILE: 'coding',
+      X_CODE_ACP_SESSION_DIR: join(workspace, 'sessions'),
     },
     stdio: 'pipe',
     windowsHide: true,
@@ -90,7 +90,7 @@ it('negotiates ACP and switches the model before connecting to a provider or slo
     expect(init.agentCapabilities._meta.xcodePermissionMode).toBe('manual');
     expect(init.agentCapabilities._meta.xcodeDefaultWorkMode).toBe('writing');
     expect(init.protocolVersion).toBe(1);
-    expect(init.agentCapabilities._meta.stepCodeModels).toEqual(expect.arrayContaining([
+    expect(init.agentCapabilities._meta.xCodeModels).toEqual(expect.arrayContaining([
       expect.objectContaining({ id: 'fixture-first', isDefault: true }),
       expect.objectContaining({ id: 'fixture-second', isDefault: false }),
     ]));
@@ -106,7 +106,7 @@ it('negotiates ACP and switches the model before connecting to a provider or slo
     await request('session/prompt', { sessionId, prompt: [{ type: 'text', text: 'X Code depth high' }] });
     const restored = await request('session/resume', { sessionId, cwd: workspace, mcpServers: [] });
     expect(restored.configOptions).toContainEqual(mode('code'));
-    const fork = await request('_step-code/session/fork', { sessionId, cwd: workspace });
+    const fork = await request('_x-code/session/fork', { sessionId, cwd: workspace });
     expect(fork.configOptions).toContainEqual(mode('code'));
     expect(restored.configOptions).toContainEqual(depth);
     expect(fork.configOptions).toContainEqual(depth);

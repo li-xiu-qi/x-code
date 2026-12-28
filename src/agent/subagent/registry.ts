@@ -133,10 +133,10 @@ export function loadAgentFile(filePath: string): AgentDefinition | null {
 export function buildAgentRegistry(cwd: string): Map<string, AgentDefinition> {
   const registry = new Map<string, AgentDefinition>();
   for (const def of BUILTIN_AGENTS) registry.set(def.name, def);
-  for (const def of loadAgentsFromDir(join(homedir(), '.step-code', 'agents'))) {
+  for (const def of loadAgentsFromDir(join(homedir(), '.x-code', 'agents'))) {
     registry.set(def.name, def);
   }
-  for (const def of loadAgentsFromDir(join(cwd, '.step-code', 'agents'))) {
+  for (const def of loadAgentsFromDir(join(cwd, '.x-code', 'agents'))) {
     registry.set(def.name, def);
   }
   return registry;
@@ -187,8 +187,8 @@ export function mergePluginAgents(
  */
 export function fingerprintAgentRoots(cwd: string, plugins: PluginAgentSource[] = []): string {
   const roots: string[] = [
-    join(homedir(), '.step-code', 'agents'),
-    join(cwd, '.step-code', 'agents'),
+    join(homedir(), '.x-code', 'agents'),
+    join(cwd, '.x-code', 'agents'),
   ];
   for (const plugin of plugins) {
     for (const dir of plugin.agentDirs) roots.push(dir);

@@ -22,23 +22,23 @@ when_to_use: 用户要求提交代码或生成 commit message 时
 - type 取值：feat / fix / docs / refactor / test / chore
 ```
 
-`name` 和 `description` 必填（name 限小写字母数字、`-`、`_`）。正文支持占位符：`$ARGUMENTS`（全部参数）、`$0`–`$9`（按空格分词的第 n 个）、`${STEP_SKILL_DIR}`（技能目录绝对路径，可引用同目录的参考文件、脚本）。
+`name` 和 `description` 必填（name 限小写字母数字、`-`、`_`）。正文支持占位符：`$ARGUMENTS`（全部参数）、`$0`–`$9`（按空格分词的第 n 个）、`${X_CODE_SKILL_DIR}`（技能目录绝对路径，可引用同目录的参考文件、脚本）。
 
 ### 加载路径与优先级
 
 按扫描顺序，同名后者覆盖（具体胜一般、原生胜兼容）：
 
 1. 内置（builtin）：随包发布，优先级最低（如 `update-config`）
-2. 用户级：`~/.step-code/skills/`
+2. 用户级：`~/.x-code/skills/`
 3. 项目级（兼容目录）：`<项目>/.agents/skills/`——与其他 CLI 共享的目录约定
-4. 项目级（原生目录）：`<项目>/.step-code/skills/`
+4. 项目级（原生目录）：`<项目>/.x-code/skills/`
 5. 追加目录：config.toml 的 `extra_skill_dirs`
 6. 插件提供：优先级最高
 
 同名 skill 只保留一份（清单不重复）；两个目录放了同名 skill 时，生效的是优先级高的那份。发生这种覆盖时，启动和重载后会明确提示冲突清单：哪个来源被采用、覆盖了谁，不会让旧版本悄悄遮蔽新版本。
 
 ```toml
-# ~/.step-code/config.toml：追加你的私有技能目录，与默认路径共存
+# ~/.x-code/config.toml：追加你的私有技能目录，与默认路径共存
 extra_skill_dirs = ["~/my-private-skills"]
 ```
 
@@ -57,7 +57,7 @@ extra_skill_dirs = ["~/my-private-skills"]
 ### 按名排除
 
 ```toml
-# ~/.step-code/config.toml：任何来源的同名 skill 都不加载
+# ~/.x-code/config.toml：任何来源的同名 skill 都不加载
 disabled_skills = ["team-noisy-skill"]
 ```
 
@@ -68,7 +68,7 @@ disabled_skills = ["team-noisy-skill"]
 `disabled_skills` 是“彻底不加载”。如果只是不想让某个 skill 常驻 system prompt，但仍希望模型能按需激活，用 `skill_direct` 或 `skill_routing_map`：
 
 ```toml
-# ~/.step-code/config.toml：只让这 3 个 skill 进入常驻清单
+# ~/.x-code/config.toml：只让这 3 个 skill 进入常驻清单
 skill_direct = ["ai-output-guide", "notes", "dev-session"]
 ```
 
@@ -126,11 +126,11 @@ x-code skill usage global json  # 全部会话桶 JSON
 
 ## 插件（Plugin）
 
-插件是把扩展能力打包分发的机制：一个目录，声明它提供哪些能力，宿主从不执行插件自己的代码。在 `~/.step-code/plugins/<插件名>/` 下放置：
+插件是把扩展能力打包分发的机制：一个目录，声明它提供哪些能力，宿主从不执行插件自己的代码。在 `~/.x-code/plugins/<插件名>/` 下放置：
 
 ```
 my-plugin/
-└── .step-code-plugin/
+└── .x-code-plugin/
     └── plugin.json     # 插件清单
 ```
 
@@ -143,7 +143,7 @@ my-plugin/
 | `skills` | skill 目录 | 并入 skill 加载，优先级最高 |
 | `agents` | agent 定义目录（`.md` 文件，YAML frontmatter） | 每个文件变成一个子 agent 类型，注册名为 `<插件id>:<名称>` |
 | `mcpServers` | MCP server 配置（stdio，同 mcp.json schema） | 并入 MCP 加载，运行时名强制加 `<插件id>:<server>` 前缀隔离 |
-| `hooks` | hooks 配置（同 `[[hooks]]` 四字段） | 并入 hooks 引擎，command 的工作目录固定为插件根，注入 `STEP_CODE_PLUGIN_ROOT` |
+| `hooks` | hooks 配置（同 `[[hooks]]` 四字段） | 并入 hooks 引擎，command 的工作目录固定为插件根，注入 `X_CODE_PLUGIN_ROOT` |
 | `commands` | markdown 提示词模板（frontmatter 可覆盖 name/description，body 支持 `$ARGUMENTS`） | 注册为斜杠命令，强制命名空间 `<插件id>:<命令名>` |
 | `sessionStart` | 新会话启动时自动激活某个 skill | 指定 skill 的 SKILL.md 在会话启动时注入上下文 |
 | `systemPrompt` | 追加到 system prompt 的正文（或通过 `systemPromptPath` 指定文件路径） | 每轮对话的 system prompt 尾部追加此内容 |
@@ -155,11 +155,11 @@ my-plugin/
 
 ```json
 {
-  "name": "step-code-plan",
+  "name": "x-code-plan",
   "version": "1.0.0",
   "description": "规划工作流：plan agent + 审查规则",
   "agents": ["./agents/"],
-  "sessionStart": { "skill": "step-code-skill-governance" },
+  "sessionStart": { "skill": "x-code-skill-governance" },
   "systemPrompt": "你是一个规划专家。在写任何代码之前，先把任务拆成可执行步骤。",
   "commands": ["./commands/audit.md"],
   "mcpServers": {
@@ -177,7 +177,7 @@ my-plugin/
 
 - 要分发一套团队规范（skills + agents + 审查规则）：做成插件
 - 要打包第三方工具连同它的文档和命令：做成插件
-- 只需要一个 skill 或命令：直接放进 `.step-code/skills/` 或 `.step-code/commands/`
+- 只需要一个 skill 或命令：直接放进 `.x-code/skills/` 或 `.x-code/commands/`
 
 ### 安装与管理
 
@@ -192,7 +192,7 @@ my-plugin/
 /plugin info <id>            # 查看详情
 ```
 
-启停状态记在 `~/.step-code/plugins.json`（记录 disabled 集合）。清单解析失败的坏插件会标为 error 列出，但不拖垮启动。启停变更后按提示 `/new` 或重启生效。
+启停状态记在 `~/.x-code/plugins.json`（记录 disabled 集合）。清单解析失败的坏插件会标为 error 列出，但不拖垮启动。启停变更后按提示 `/new` 或重启生效。
 
 安装即复制而非软链，所以插件源目录被移动或删除不影响已装插件；代价是更新要重装。
 
@@ -201,7 +201,7 @@ my-plugin/
 连接外部 MCP server（stdio 方式），把外部工具接进 x-code：
 
 ```json
-// ~/.step-code/mcp.json
+// ~/.x-code/mcp.json
 {
   "mcpServers": {
     "my-server": {

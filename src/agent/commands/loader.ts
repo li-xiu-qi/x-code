@@ -11,7 +11,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, basename } from 'node:path';
 import { homedir } from 'node:os';
 
-const COMMANDS_DIR = '.step-code/commands';
+const COMMANDS_DIR = '.x-code/commands';
 const FRONTMATTER_RE = /^---\s*\n([\s\S]*?)\n---\s*\n([\s\S]*)$/;
 const KEY_RE = /^(\w+):\s*(.*)$/;
 
@@ -155,7 +155,7 @@ export function loadCommandFile(filepath: string, priority: number): CommandDefi
 }
 
 /**
- * 加载命令：用户级 ~/.step-code/commands/ + 项目级 .step-code/commands/ + builtin。
+ * 加载命令：用户级 ~/.x-code/commands/ + 项目级 .x-code/commands/ + builtin。
  * 优先级：builtin(100) > user(75) > project(50)。同名项目级覆盖用户级。
  */
 export function loadCommands(): CommandDefinition[] {
@@ -172,7 +172,7 @@ export function loadCommands(): CommandDefinition[] {
   }
 
   // 用户级（优先级 75）
-  const userDir = join(homedir(), '.step-code', 'commands');
+  const userDir = join(homedir(), '.x-code', 'commands');
   if (existsSync(userDir)) {
     try {
       const userFiles = new Set(

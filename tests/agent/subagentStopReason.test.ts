@@ -25,7 +25,7 @@ afterEach(() => {
 });
 
 function makeDeps(provider: ReturnType<typeof makeFakeProvider>['provider']): SubagentRunnerDeps {
-  const dir = mkdtempSync(join(tmpdir(), 'stepcode-stopreason-'));
+  const dir = mkdtempSync(join(tmpdir(), 'xcode-stopreason-'));
   tmpDirs.push(dir);
   const sessions = new SessionStore(dir);
   return {

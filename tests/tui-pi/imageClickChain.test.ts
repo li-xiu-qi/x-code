@@ -9,7 +9,7 @@
  *
  * 边界说明：本测试证明应用层链路（dock 焦点/坐标换算/区域命中/overlay 挂载）
  * 在进程内闭合；真机若仍无反应，断点在终端投递层（WT 的 SGR 上报/ConPTY
- * 传递），取证用 STEP_CODE_DEBUG_MOUSE 日志（raw/ev/hit 三段）。
+ * 传递），取证用 X_CODE_DEBUG_MOUSE 日志（raw/ev/hit 三段）。
  */
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';

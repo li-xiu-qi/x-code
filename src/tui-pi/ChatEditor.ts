@@ -20,17 +20,17 @@ import { join } from 'node:path';
 import { parseSGRMouse, type MouseEvent } from './mouseEvents.js';
 
 /**
- * 真机鼠标链路诊断：STEP_CODE_DEBUG_MOUSE=1 时把 handleInput 收到的原始 data 逐条
- * 追加到 ~/.step-code/debug-mouse.log（最多 2000 条后自停）。排查「点击图不预览」
+ * 真机鼠标链路诊断：X_CODE_DEBUG_MOUSE=1 时把 handleInput 收到的原始 data 逐条
+ * 追加到 ~/.x-code/debug-mouse.log（最多 2000 条后自停）。排查「点击图不预览」
  * 这类只在真机出现的链路断裂：raw 段是终端上报的原始字节（JSON 转义后 ESC 可见），
  * 与 PiChat.handleTerminalMouse 写的 ev/命中段对照，就能看出断在哪一环。
  */
 let mouseDebugCount = 0;
 export function mouseDebug(line: string): void {
-  if (process.env.STEP_CODE_DEBUG_MOUSE !== '1' || mouseDebugCount >= 2000) return;
+  if (process.env.X_CODE_DEBUG_MOUSE !== '1' || mouseDebugCount >= 2000) return;
   mouseDebugCount += 1;
   try {
-    appendFileSync(join(homedir(), '.step-code', 'debug-mouse.log'), `${new Date().toISOString()} ${line}\n`);
+    appendFileSync(join(homedir(), '.x-code', 'debug-mouse.log'), `${new Date().toISOString()} ${line}\n`);
   } catch {
     // 诊断日志写失败不影响主流程
   }

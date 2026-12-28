@@ -128,7 +128,7 @@ export interface OutputSnapshot {
  * 程序输出都走可打印字符加换行），且不可能是合法 UTF-8 文本的前缀冲突——解码后按整帧匹配。
  * 用帧而不是「看输出是否还在增长」这类启发式，因为后者在输出恰好停顿时会误判。
  */
-export const OUTPUT_COMPLETE_FRAME = '\u0000STEP-CODE-OUTPUT-COMPLETE\u0000';
+export const OUTPUT_COMPLETE_FRAME = '\u0000X-CODE-OUTPUT-COMPLETE\u0000';
 
 export interface OutputCollector {
   append(chunk: Buffer, stream: 'stdout' | 'stderr'): void;

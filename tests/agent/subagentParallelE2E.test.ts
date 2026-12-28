@@ -53,7 +53,7 @@ describe('并发 spawn_agent 进度归属（端到端）', () => {
       { textChunks: ['完成'], finalContent: [textBlock('完成')] },
     ]);
 
-    const dir = mkdtempSync(join(tmpdir(), 'stepcode-e2e-'));
+    const dir = mkdtempSync(join(tmpdir(), 'xcode-e2e-'));
     tmpDirs.push(dir);
     const ctx: ToolContext = { cwd: process.cwd(), runSubagent: fakeRunSubagent as ToolContext['runSubagent'] };
     const agentEvents = await collect(runAgent({ provider, system: 'sys', ctx, messages: [sm('派 3 个')] }));

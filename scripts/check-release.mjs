@@ -41,8 +41,8 @@ const REF_CONTEXT =
 
 // 私有标记（拼接构造，避免脚本自身命中字面量）
 const PRIVATE_NEEDLES = [
-  ['step-code', 'product-design'].join('-'),
-  ['step-code', 'dev-scripts'].join('-'),
+  ['x-code', 'product-design'].join('-'),
+  ['x-code', 'dev-scripts'].join('-'),
   ['pkm', 'hub'].join('-'),
   ['obsidian', 'projects'].join('_'),
   '参考资料' + '/',
@@ -426,9 +426,11 @@ function main() {
   }
 
   const staged = argv.includes('--staged');
+  // Unstaged renames appear as a missing tracked path plus a new untracked path.
+  const deleted = new Set(staged ? [] : git(['ls-files', '--deleted', '-z']).split('\0'));
   const files = staged
     ? git(['diff', '--cached', '--name-only', '--diff-filter=ACM']).trim().split('\n').filter(Boolean)
-    : git(['ls-files', '--cached', '--others', '--exclude-standard']).trim().split('\n').filter(Boolean);
+    : git(['ls-files', '--cached', '--others', '--exclude-standard', '-z']).split('\0').filter(path => path && !deleted.has(path));
 
   for (const rel of files) {
     if (SKIP_FILES.test(rel)) continue;

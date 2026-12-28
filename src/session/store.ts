@@ -221,7 +221,7 @@ export class SessionStore {
   private retentionScheduled = false;
 
   constructor(baseDir?: string) {
-    this.baseDir = baseDir ?? join(homedir(), '.step-code', 'sessions');
+    this.baseDir = baseDir ?? join(homedir(), '.x-code', 'sessions');
     this.attachments = new AttachmentStore(this.baseDir);
   }
 

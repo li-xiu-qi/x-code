@@ -131,7 +131,7 @@ function cacheFile(cwd: string, baseDir: string): string {
 /** 读缓存。文件不存在、JSON 损坏、版本不符都返回空缓存（调用方随后全量重建）。 */
 export async function loadUsageCache(
   cwd: string,
-  baseDir: string = join(homedir(), '.step-code', 'sessions'),
+  baseDir: string = join(homedir(), '.x-code', 'sessions'),
 ): Promise<UsageCache> {
   try {
     const raw = await readFile(cacheFile(cwd, baseDir), 'utf8');
@@ -162,7 +162,7 @@ async function saveUsageCache(cwd: string, baseDir: string, cache: UsageCache): 
  */
 export async function refreshUsageCache(
   cwd: string,
-  baseDir: string = join(homedir(), '.step-code', 'sessions'),
+  baseDir: string = join(homedir(), '.x-code', 'sessions'),
 ): Promise<UsageCache> {
   const dir = bucketDir(cwd, baseDir);
   const cache = await loadUsageCache(cwd, baseDir);

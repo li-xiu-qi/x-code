@@ -1,5 +1,5 @@
 /**
- * 无头（脱离 Ink/TTY）的 `step-code doctor config <path>` 子命令逻辑。
+ * 无头（脱离 Ink/TTY）的 `x-code doctor config <path>` 子命令逻辑。
  *
  * 用途：配置文件覆盖写入前的独立校验（内置 update-config skill 变更协议的第 4 步），
  * 以及用户自查。只读，不改任何文件；退出码 0 = 通过（可有警告），非 0 = 失败。
@@ -47,7 +47,7 @@ async function testImageInCapability(
   entry: ModelEntry,
   channel: ProviderEntry,
 ): Promise<{ supported: boolean; error?: string }> {
-  const apiKey = channel.apiKey ?? process.env['STEP_CODE_API_KEY'];
+  const apiKey = channel.apiKey ?? process.env['X_CODE_API_KEY'];
   if (apiKey === undefined || apiKey === '') {
     return { supported: false, error: 'no_api_key' };
   }
@@ -224,14 +224,14 @@ function formatBytes(bytes: number): string {
 /**
  * 校验一份 config.toml：语法错误 / thinking 语义错误 → code 1；
  * 未知顶层键、非法渠道 type、hooks 非法 event 等 → 警告（code 0，逐条列出）。
- * @param path 要校验的文件路径；缺省为 ~/.step-code/config.toml
+ * @param path 要校验的文件路径；缺省为 ~/.x-code/config.toml
  * @param options.testCapabilities 是否实测 capabilities（发真实请求，需要 API key 和网络）
  */
 export async function runDoctorConfig(
   path?: string,
   options?: { testCapabilities?: boolean },
 ): Promise<DoctorConfigResult> {
-  const target = path ?? join(homedir(), '.step-code', 'config.toml');
+  const target = path ?? join(homedir(), '.x-code', 'config.toml');
   if (!existsSync(target)) {
     return { code: 1, stderr: `error: 配置文件不存在：${target}\n` };
   }

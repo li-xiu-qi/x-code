@@ -12,7 +12,7 @@ let store: SessionStore;
 const cwd = 'C:/some/project';
 
 beforeEach(() => {
-  dataDir = mkdtempSync(join(tmpdir(), 'stepcode-dbgcli-'));
+  dataDir = mkdtempSync(join(tmpdir(), 'xcode-dbgcli-'));
   store = new SessionStore(join(dataDir, 'sessions'));
   resetLoggerForTest();
   configureLogger({ mode: 'headless', dir: join(dataDir, 'logs') });

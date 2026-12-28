@@ -6,7 +6,7 @@ import { BUILTIN_SKILLS } from './builtin/index.js';
 
 /**
  * skill 懒加载（纯客户端方案）：
- * 扫描 `.step-code/skills/`、`.agents/skills/`、`~/.step-code/skills/`、plugin skill 目录，
+ * 扫描 `.x-code/skills/`、`.agents/skills/`、`~/.x-code/skills/`、plugin skill 目录，
  * 解析 SKILL.md（YAML frontmatter + 正文）。system prompt 只放「名称+描述+路径」清单，
  * 正文不进 system prompt——模型经 skill 工具激活后才把正文注入上下文。
  * config.toml 的 extra_skill_dirs 可在默认路径之上追加扫描目录（plugin 目录仍最后、优先级最高）。
@@ -19,7 +19,7 @@ export interface SkillDefinition {
   whenToUse?: string;
   /** SKILL.md 正文（懒加载，激活时才注入）。 */
   content: string;
-  /** skill 目录绝对路径（供 ${STEP_SKILL_DIR} 占位引用同目录资源）。 */
+  /** skill 目录绝对路径（供 ${X_CODE_SKILL_DIR} 占位引用同目录资源）。 */
   dir: string;
   /** 来源标记。builtin = 内嵌进二进制的内置 skill（正文为字符串，不依赖文件系统目录）。 */
   source: 'builtin' | 'project' | 'user' | 'plugin';
@@ -114,12 +114,12 @@ function resolveConfigPath(p: string, cwd: string): string {
 }
 
 /**
- * 构建 skill 注册表：内置 builtin < 用户级 < 项目 .agents/skills < 项目 .step-code/skills < 追加目录 < plugin，同名后者覆盖。
- * 原则：具体胜一般（项目级盖用户级，一切文件系统来源盖内置）、原生胜兼容（.step-code 盖 .agents，后者是其他 CLI 的兼容目录）。
+ * 构建 skill 注册表：内置 builtin < 用户级 < 项目 .agents/skills < 项目 .x-code/skills < 追加目录 < plugin，同名后者覆盖。
+ * 原则：具体胜一般（项目级盖用户级，一切文件系统来源盖内置）、原生胜兼容（.x-code 盖 .agents，后者是其他 CLI 的兼容目录）。
  * extraDirs（config.toml extra_skill_dirs）追加在默认路径之后扫描，可 shadow 同名用户/项目级 skill；
  * plugin skills 始终最后、优先级最高。disabledSkills（config.toml disabled_skills）按名排除，
  * 合并完成后统一过滤，任何来源（含 builtin）的同名 skill 都不进注册表（目录不归你管时的屏蔽出口）。
- * @param cwd 工作目录（项目级 .step-code/skills 与 .agents/skills）
+ * @param cwd 工作目录（项目级 .x-code/skills 与 .agents/skills）
  * @param pluginSkillDirs plugin 提供的 skill 目录（绝对路径数组）
  * @param extraDirs 追加的 skill 目录（支持 `~` 与相对 cwd 的路径）
  * @param disabledSkills 按名排除的 skill 清单
@@ -140,9 +140,9 @@ export function buildSkillRegistry(
     }
   };
   addAll(BUILTIN_SKILLS);
-  addAll(discoverInDir(join(homedir(), '.step-code', 'skills'), 'user'));
+  addAll(discoverInDir(join(homedir(), '.x-code', 'skills'), 'user'));
   addAll(discoverInDir(join(cwd, '.agents', 'skills'), 'project'));
-  addAll(discoverInDir(join(cwd, '.step-code', 'skills'), 'project'));
+  addAll(discoverInDir(join(cwd, '.x-code', 'skills'), 'project'));
   for (const p of extraDirs ?? []) {
     addAll(discoverInDir(resolveConfigPath(p, cwd), 'user'));
   }
@@ -193,9 +193,9 @@ export function fingerprintSkillRoots(cwd: string, pluginSkillDirs: string[] = [
 /** skill 扫描根目录清单（注册表与指纹共用，保证两者扫的是同一组根）。 */
 function skillRoots(cwd: string, pluginSkillDirs: string[] = [], extraDirs?: string[]): string[] {
   return [
-    join(homedir(), '.step-code', 'skills'),
+    join(homedir(), '.x-code', 'skills'),
     join(cwd, '.agents', 'skills'),
-    join(cwd, '.step-code', 'skills'),
+    join(cwd, '.x-code', 'skills'),
     ...(extraDirs ?? []).map((p) => resolveConfigPath(p, cwd)),
     ...pluginSkillDirs,
   ];
@@ -231,9 +231,9 @@ export function scanSkillRootsOnce(
   const fingerprintParts: string[] = [];
   // 根目录的来源标记需与 buildSkillRegistry 的扫描顺序一致（决定同名覆盖优先级）
   const rootsWithSource: Array<{ root: string; source: SkillDefinition['source'] }> = [
-    { root: join(homedir(), '.step-code', 'skills'), source: 'user' },
+    { root: join(homedir(), '.x-code', 'skills'), source: 'user' },
     { root: join(cwd, '.agents', 'skills'), source: 'project' },
-    { root: join(cwd, '.step-code', 'skills'), source: 'project' },
+    { root: join(cwd, '.x-code', 'skills'), source: 'project' },
     ...(extraDirs ?? []).map((p) => ({ root: resolveConfigPath(p, cwd), source: 'user' as const })),
     ...pluginSkillDirs.map((d) => ({ root: d, source: 'plugin' as const })),
   ];
@@ -401,14 +401,14 @@ export function escapeSkillXml(s: string): string {
  * 占位符展开：把 skill 正文里的占位符替换为实际值。
  * - `$ARGUMENTS`：整个 args 串（已 XML 转义）
  * - `$0`..`$9`：args 按空白分词后的第 n 个（越界为空串，已 XML 转义）
- * - `${STEP_SKILL_DIR}`：该 skill 目录绝对路径（非用户输入，不转义）
+ * - `${X_CODE_SKILL_DIR}`：该 skill 目录绝对路径（非用户输入，不转义）
  * 用户输入的 args 先做 XML 转义再插入，防注入破坏包裹结构。均用函数式替换，避免 `$` 特殊序列。
  */
 export function expandSkillContent(def: SkillDefinition, args: string): string {
   const escaped = escapeSkillXml(args);
   const tokens = escaped.split(/\s+/).filter((tok) => tok !== '');
   let body = def.content;
-  body = body.replace(/\$\{STEP_SKILL_DIR\}/g, () => def.dir);
+  body = body.replace(/\$\{X_CODE_SKILL_DIR\}/g, () => def.dir);
   body = body.replace(/\$ARGUMENTS/g, () => escaped);
   body = body.replace(/\$([0-9])/g, (_m, d: string) => tokens[Number(d)] ?? '');
   return body;

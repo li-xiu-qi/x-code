@@ -8,7 +8,7 @@ let dir: string;
 let ctx: { cwd: string };
 
 beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), 'stepcode-test-'));
+  dir = mkdtempSync(join(tmpdir(), 'xcode-test-'));
   ctx = { cwd: dir };
 });
 

@@ -31,7 +31,7 @@ function setup(tasks: Array<{ id: string; status: 'completed' | 'failed' | 'kill
   mgr: BackgroundManager;
   dir: string;
 } {
-  const dir = mkdtempSync(join(tmpdir(), 'stepcode-notify-'));
+  const dir = mkdtempSync(join(tmpdir(), 'xcode-notify-'));
   tmpDirs.push(dir);
   for (const t of tasks) {
     mkdirSync(join(dir, t.id), { recursive: true });
@@ -80,7 +80,7 @@ describe('reconcile：dedup key 去重', () => {
   });
 
   it('suppressNotify 的任务不参与补投', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'stepcode-notify-'));
+    const dir = mkdtempSync(join(tmpdir(), 'xcode-notify-'));
     tmpDirs.push(dir);
     mkdirSync(join(dir, 't1'), { recursive: true });
     writeFileSync(
@@ -98,7 +98,7 @@ describe('reconcile：dedup key 去重', () => {
   });
 
   it('混合场景：只有未送达且未抑制的进补投列表', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'stepcode-notify-'));
+    const dir = mkdtempSync(join(tmpdir(), 'xcode-notify-'));
     tmpDirs.push(dir);
     const mk = (id: string, status: string, suppress?: boolean): void => {
       mkdirSync(join(dir, id), { recursive: true });

@@ -6,9 +6,9 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { EXTERNAL_AGENTS, externalEnv, runExternalAgent } from '../../src/agent/subagent/externalRunner.js';
 
 it('drops host credentials, IPC tokens and runtime preloads', () => {
-  const env = externalEnv({ STEP_CODE_API_KEY: 'private', NODE_OPTIONS: '--require bad', IPC_TOKEN: 'secret', LANG: 'C' });
+  const env = externalEnv({ X_CODE_API_KEY: 'private', NODE_OPTIONS: '--require bad', IPC_TOKEN: 'secret', LANG: 'C' });
   expect(env.LANG).toBe('C');
-  expect(env.STEP_CODE_API_KEY).toBeUndefined();
+  expect(env.X_CODE_API_KEY).toBeUndefined();
   expect(env.NODE_OPTIONS).toBeUndefined();
   expect(env.IPC_TOKEN).toBeUndefined();
 });

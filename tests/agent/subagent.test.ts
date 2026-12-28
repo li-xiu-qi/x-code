@@ -29,7 +29,7 @@ afterEach(() => {
 });
 
 function makeStores(): { sessions: SessionStore; subStore: SubagentStore } {
-  const dir = mkdtempSync(join(tmpdir(), 'stepcode-sub-'));
+  const dir = mkdtempSync(join(tmpdir(), 'xcode-sub-'));
   tmpDirs.push(dir);
   const sessions = new SessionStore(dir);
   return { sessions, subStore: new SubagentStore(sessions) };
@@ -1389,7 +1389,7 @@ describe('前台子 agent 的转后台（Ctrl+B detach）', () => {
 
 describe('角色定义的 whenToUse 字段', () => {
   it('内置 general / explore 都带 whenToUse（供主 agent 选型）', () => {
-    const reg = buildAgentRegistry(mkdtempSync(join(tmpdir(), 'stepcode-empty-')));
+    const reg = buildAgentRegistry(mkdtempSync(join(tmpdir(), 'xcode-empty-')));
     expect(reg.get('general')!.whenToUse).toBeTruthy();
     expect(reg.get('explore')!.whenToUse).toBeTruthy();
   });

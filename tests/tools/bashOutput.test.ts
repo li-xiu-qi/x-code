@@ -43,16 +43,16 @@ let previousOutputOverride: string | undefined;
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), 'sc-bashout-'));
   fakeHome = mkdtempSync(join(tmpdir(), 'sc-bashout-home-'));
-  previousTestHome = process.env.STEP_CODE_TEST_HOME;
+  previousTestHome = process.env.X_CODE_TEST_HOME;
   previousOutputOverride = process.env[TOOL_OUTPUT_DIR_ENV];
-  process.env.STEP_CODE_TEST_HOME = fakeHome;
+  process.env.X_CODE_TEST_HOME = fakeHome;
   delete process.env[TOOL_OUTPUT_DIR_ENV];
 });
 afterEach(() => {
   rmSync(dir, { recursive: true, force: true });
   rmSync(fakeHome, { recursive: true, force: true });
-  if (previousTestHome === undefined) delete process.env.STEP_CODE_TEST_HOME;
-  else process.env.STEP_CODE_TEST_HOME = previousTestHome;
+  if (previousTestHome === undefined) delete process.env.X_CODE_TEST_HOME;
+  else process.env.X_CODE_TEST_HOME = previousTestHome;
   if (previousOutputOverride === undefined) delete process.env[TOOL_OUTPUT_DIR_ENV];
   else process.env[TOOL_OUTPUT_DIR_ENV] = previousOutputOverride;
 });
@@ -325,12 +325,12 @@ describe('renderOutputNotes：报真实总量 + 给可执行下一步', () => {
   });
 
   it('项目内输出提示相对 cwd 的路径', () => {
-    const localPath = join(dir, '.step-code', 'tool-output', 'bash-local.log');
+    const localPath = join(dir, '.x-code', 'tool-output', 'bash-local.log');
     const notes = renderOutputNotes(
       { ...base, droppedStdout: 1, overflowPath: localPath, overflowBytes: 3 },
       { canDelegate: false, cwd: dir },
     );
-    expect(notes.join('\n')).toContain('.step-code/tool-output/bash-local.log');
+    expect(notes.join('\n')).toContain('.x-code/tool-output/bash-local.log');
     expect(notes.join('\n')).not.toContain(localPath);
   });
 
@@ -384,7 +384,7 @@ describe('输出完成标记 outputComplete', () => {
     c.append(Buffer.from(`${FRAME}`), 'stdout');
     const snap = c.snapshot();
     expect(snap.outputComplete).toBe(true);
-    expect(snap.text).not.toContain('STEP-CODE-OUTPUT-COMPLETE');
+    expect(snap.text).not.toContain('X-CODE-OUTPUT-COMPLETE');
     expect(snap.text).toBe('line-1\n');
   });
 
@@ -421,12 +421,12 @@ describe('输出完成标记 outputComplete', () => {
     const snap = c.snapshot();
     expect(snap.outputComplete).toBe(true);
     // 帧不能出现在正文里（那会是 27 字节的垃圾），也不能被算进丢弃/落盘字节数
-    expect(snap.text).not.toContain('STEP-CODE-OUTPUT-COMPLETE');
+    expect(snap.text).not.toContain('X-CODE-OUTPUT-COMPLETE');
     expect(snap.text).not.toContain(' ');
     expect(snap.droppedStdout).toBeGreaterThan(0); // 正文确实触顶了
     // 落盘的是正文全量，帧不在其中
     const onDisk = readFileSync(snap.overflowPath!, 'utf8');
-    expect(onDisk).not.toContain('STEP-CODE-OUTPUT-COMPLETE');
+    expect(onDisk).not.toContain('X-CODE-OUTPUT-COMPLETE');
     expect(onDisk.length).toBe(big.length);
   });
 

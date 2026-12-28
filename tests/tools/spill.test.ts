@@ -27,17 +27,17 @@ let previousOutputOverride: string | undefined;
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), 'sc-spill-'));
   fakeHome = mkdtempSync(join(tmpdir(), 'sc-spill-home-'));
-  previousTestHome = process.env.STEP_CODE_TEST_HOME;
+  previousTestHome = process.env.X_CODE_TEST_HOME;
   previousOutputOverride = process.env[TOOL_OUTPUT_DIR_ENV];
-  process.env.STEP_CODE_TEST_HOME = fakeHome;
+  process.env.X_CODE_TEST_HOME = fakeHome;
   delete process.env[TOOL_OUTPUT_DIR_ENV];
 });
 
 afterEach(() => {
   rmSync(dir, { recursive: true, force: true });
   rmSync(fakeHome, { recursive: true, force: true });
-  if (previousTestHome === undefined) delete process.env.STEP_CODE_TEST_HOME;
-  else process.env.STEP_CODE_TEST_HOME = previousTestHome;
+  if (previousTestHome === undefined) delete process.env.X_CODE_TEST_HOME;
+  else process.env.X_CODE_TEST_HOME = previousTestHome;
   if (previousOutputOverride === undefined) delete process.env[TOOL_OUTPUT_DIR_ENV];
   else process.env[TOOL_OUTPUT_DIR_ENV] = previousOutputOverride;
 });
@@ -216,7 +216,7 @@ describe('createSpillStore', () => {
     expect(ref).not.toBeNull();
   });
 
-  it('STEP_CODE_TOOL_OUTPUT_DIR 覆盖 spill 根目录', () => {
+  it('X_CODE_TOOL_OUTPUT_DIR 覆盖 spill 根目录', () => {
     const override = join(fakeHome, 'custom-output-root');
     process.env[TOOL_OUTPUT_DIR_ENV] = override;
     const store = createSpillStore({ cwd: dir, sessionId: 'override' });

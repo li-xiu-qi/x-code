@@ -26,9 +26,9 @@ Get an API key for the Step models from the [StepFun open platform](https://plat
 
 ```bash
 # Option 1: environment variable
-export STEP_CODE_API_KEY='your-key'
+export X_CODE_API_KEY='your-key'
 
-# Option 2: write it into ~/.step-code/config.toml
+# Option 2: write it into ~/.x-code/config.toml
 #   [providers.stepfun]
 #   type = "stepfun"
 #   api_key = "<your-key>"

@@ -5,7 +5,7 @@
 
 # 命令体系
 
-Step Code 的命令不限于斜杠命令和工具调用。你可以在 markdown 文件里定义自己的命令，让它出现在 `/` 菜单里、通过触发词激活、甚至调用 skill。本页讲清自定义命令的完整格式、加载位置、规则文件怎么配合 `/review` 工作。
+X Code 的命令不限于斜杠命令和工具调用。你可以在 markdown 文件里定义自己的命令，让它出现在 `/` 菜单里、通过触发词激活、甚至调用 skill。本页讲清自定义命令的完整格式、加载位置、规则文件怎么配合 `/review` 工作。
 
 ## 目录
 
@@ -22,8 +22,8 @@ Step Code 的命令不限于斜杠命令和工具调用。你可以在 markdown 
 
 | 位置 | 作用域 | 优先级 |
 |------|--------|--------|
-| `.step-code/commands/builtin/*.md` | 项目级（随仓库分发） | 100 |
-| `~/.step-code/commands/*.md` | 用户级（跨项目） | 50 |
+| `.x-code/commands/builtin/*.md` | 项目级（随仓库分发） | 100 |
+| `~/.x-code/commands/*.md` | 用户级（跨项目） | 50 |
 
 同名命令：用户级覆盖项目级，内置不能被用户级完全屏蔽（重名时两者都加载，用户级优先匹配）。
 
@@ -44,7 +44,7 @@ allowedTools:                    # 可选：限制该命令可用工具
   - bash
 model: reasoning-heavy          # 可选：指定模型（pipeline 类型用）
 output: inline                  # inline | file
-outputPath: .step-code/plans/{date}-{slug}.md  # output: file 时必填
+outputPath: .x-code/plans/{date}-{slug}.md  # output: file 时必填
 priority: 100                   # 排序权重，越大越靠前
 params:                         # 可选：透传给 handler 的参数
   key: value
@@ -140,8 +140,8 @@ triggers:
 ## 加载位置与优先级
 
 ```
-项目级 .step-code/commands/builtin/    priority: 100（内置）
-用户级 ~/.step-code/commands/          priority: 50
+项目级 .x-code/commands/builtin/    priority: 100（内置）
+用户级 ~/.x-code/commands/          priority: 50
 ```
 
 加载顺序：
@@ -162,7 +162,7 @@ triggers:
 
 ## review 规则文件
 
-`/review` 命令除了内置规则外，还会加载 `.step-code/review/rules/*.md` 下的规则文件。
+`/review` 命令除了内置规则外，还会加载 `.x-code/review/rules/*.md` 下的规则文件。
 
 ### 规则文件格式
 
@@ -197,12 +197,12 @@ override: false
 ### 规则叠加顺序
 
 1. 内置安全规则（最低优先）
-2. `.step-code/review/rules/*.md`（按 frontmatter 的 `paths` 匹配生效）
+2. `.x-code/review/rules/*.md`（按 frontmatter 的 `paths` 匹配生效）
 3. 用户通过参数指定的额外规则文件（最高优先）
 
 ### 使用示例
 
-假设你有一个项目规范要求"所有异步函数必须有错误处理"，新建 `.step-code/review/rules/error-handling.md`：
+假设你有一个项目规范要求"所有异步函数必须有错误处理"，新建 `.x-code/review/rules/error-handling.md`：
 
 ```yaml
 ---

@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { isAbsolute, resolve } from 'node:path';
-import type { StepCodeConfig } from '../config/config.js';
+import type { XCodeConfig } from '../config/config.js';
 import { skillListing, type SkillRegistry } from './registry.js';
 
 /**
@@ -76,7 +76,7 @@ export function readRoutingMapRouters(mapPath: string): string[] {
  * 解析当前生效的直接展示清单。优先级：skill_direct > skill_routing_map > 全部。
  * 空数组按“未配置”处理，避免手滑写 `skill_direct = []` 把清单清空。
  */
-export function resolveSkillDirectPolicy(config: StepCodeConfig | undefined, cwd: string): SkillDirectPolicy {
+export function resolveSkillDirectPolicy(config: XCodeConfig | undefined, cwd: string): SkillDirectPolicy {
   const explicit = config?.skillDirect !== undefined ? normalizeNames(config.skillDirect) : [];
   const rawMapPath = config?.skillRoutingMap?.trim();
   const mapPath =
@@ -118,7 +118,7 @@ export function resolveSkillDirectPolicy(config: StepCodeConfig | undefined, cwd
 /** 按配置生成 skill 清单。没有配置或配置不可用时退回全部，保证不会因清单问题让 skill 消失。 */
 export function skillListingForConfig(
   registry: SkillRegistry,
-  config: StepCodeConfig | undefined,
+  config: XCodeConfig | undefined,
   cwd: string,
   budget?: number,
 ): string {

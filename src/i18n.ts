@@ -224,14 +224,14 @@ const zh = {
   'app.image.unsupported': '当前模型（{model}）不支持图片输入，{count} 张图片未直接发送；已落盘缓存，可用 read_media 读取，或 /model 切换到多模态模型后重试。',
 
   'app.think.unavailable': '当前渠道未启用思考控制字段，思考深度不可用（在 config.toml 的 [thinking] 段设 enabled = true 可开启）。',
-  'app.memory.disabled': '记忆未开启。用 /memory on 开启：agent 会把对话中观察到的偏好与约定沉淀到 ~/.step-code/memory/ 与 .step-code/memory/（观察不直接生效，定期回顾确认后才晋升）。',
+  'app.memory.disabled': '记忆未开启。用 /memory on 开启：agent 会把对话中观察到的偏好与约定沉淀到 ~/.x-code/memory/ 与 .x-code/memory/（观察不直接生效，定期回顾确认后才晋升）。',
   'app.memory.nowOn': '记忆已开启（已写入 config.toml）。已引导 agent 回看本次会话补沉淀；之后的对话会正常积累。',
   'app.memory.nowOff': '记忆已关闭（已写入 config.toml）。已有记忆文件原样保留，重新开启即恢复。',
   'app.memory.alreadyOn': '记忆已是开启状态。',
   'app.memory.alreadyOff': '记忆已是关闭状态。',
   'app.memory.usage': '用法：/memory [on|off]（无参查看当前观察列表）',
-  'app.memory.listGlobal': '全局记忆（~/.step-code/memory/）：',
-  'app.memory.listProject': '项目记忆（.step-code/memory/）：',
+  'app.memory.listGlobal': '全局记忆（~/.x-code/memory/）：',
+  'app.memory.listProject': '项目记忆（.x-code/memory/）：',
   'app.memory.listEmpty': '  （空）',
   'app.memory.indexUsage': '索引占用：{used} / {budget} 字符',
   'app.memory.brokenHeader': '以下文件缺字段或解析失败：',
@@ -581,7 +581,7 @@ const zh = {
   'app.skill.reload.done': '技能已重载：新增 [{added}] · 移除 [{removed}] · 变更 [{changed}]',
   'app.skill.reload.none': '技能无变化（已强制重扫）。',
   'app.skill.autoReload': '检测到技能目录变更，已自动重载：新增 [{added}] · 移除 [{removed}] · 变更 [{changed}]',
-  'app.skill.conflict.header': '同名技能冲突 {count} 项，已按优先级采用（plugin > 追加目录 > 项目 .step-code/skills > 项目 .agents/skills > 用户级）：',
+  'app.skill.conflict.header': '同名技能冲突 {count} 项，已按优先级采用（plugin > 追加目录 > 项目 .x-code/skills > 项目 .agents/skills > 用户级）：',
   'app.skill.conflict.line': '「{name}」采用 {winner}，覆盖 {losers}',
   'app.agentsMd.truncated.header': 'AGENTS.md 超出总量预算（{budget} KB），以下内容未完整注入 system prompt（可调大 config.toml 的 agents_md_max_bytes）：',
   'app.agentsMd.truncated.line': '{path}（原始 {original} KB，仅注入前 {kept} KB）',
@@ -745,17 +745,17 @@ const zh = {
 
   // --- cli.ts CLI 输出（sessions 子命令 / mcp / 非交互 / reflect）---
   'cli.sessions.line': '{id}  {title}  {updated}  {count} 条',
-  'cli.sessions.showUsage': '用法：step-code sessions show <id>',
+  'cli.sessions.showUsage': '用法：x-code sessions show <id>',
   'cli.sessions.label.title': '标题: ',
   'cli.sessions.label.model': '模型: ',
   'cli.sessions.label.created': '创建: ',
   'cli.sessions.label.updated': '更新: ',
   'cli.sessions.label.count': '条数: ',
-  'cli.sessions.deleteUsage': '用法：step-code sessions delete <id>',
+  'cli.sessions.deleteUsage': '用法：x-code sessions delete <id>',
   'cli.sessions.deleted': '已删除会话 {id}',
   'cli.sessions.deletedCascade': '连带删除 {count} 个子 agent 会话（持活跃锁的已跳过）',
   'cli.sessions.deleteFailed': '删除失败或会话不存在：{id}',
-  'cli.sessions.renameUsage': '用法：step-code sessions rename <id> <新名字>（清除自定义名请在会话选择器里留空保存）',
+  'cli.sessions.renameUsage': '用法：x-code sessions rename <id> <新名字>（清除自定义名请在会话选择器里留空保存）',
   'cli.sessions.renamed': '已将会话 {id} 重命名为「{name}」',
   'cli.sessions.renameFailed': '重命名失败或会话不存在：{id}',
   'cli.sessions.unknownSub': '未知子命令：{sub}（可用：list / show <id> / delete <id> / rename <id> <name>）',
@@ -765,8 +765,8 @@ const zh = {
   'cli.subagents.label.status': '状态: ',
   'cli.subagents.label.parent': '父会话: ',
   'cli.subagents.label.depth': '深度: ',
-  'cli.subagents.showUsage': '用法：step-code subagents show <id>',
-  'cli.subagents.deleteUsage': '用法：step-code subagents delete <id>',
+  'cli.subagents.showUsage': '用法：x-code subagents show <id>',
+  'cli.subagents.deleteUsage': '用法：x-code subagents delete <id>',
   'cli.subagents.deleted': '已删除子会话 {id}',
   'cli.subagents.deleteFailed': '删除失败或子会话不存在：{id}',
   'cli.subagents.locked': '子会话 {id} 正在运行（持有活跃锁），已拒绝删除。',
@@ -794,6 +794,7 @@ const zh = {
   'loop.continue.stop.stalled': '续写连续 {n} 轮产出极少，疑似龟速循环，已停止自动续写。建议调大 max_tokens 或换模型。',
   'loop.continue.stop.max': '已自动续写 {n} 轮仍被截断，达到续写次数上限。可回复「继续」手动续写，或在 config.toml 调大 max_tokens。',
   'loop.continue.stop.maxWithLimit': '已自动续写 {n} 轮仍被截断（max_tokens={limit}），达到续写次数上限。可回复「继续」手动续写，或在 config.toml 调大 max_tokens。',
+  'loop.compactHigh': '压缩后上下文占用仍高，暂时无法进一步压缩。内容继续增加时会重新评估。',
   'loop.autoCompacted': '上下文接近上限，已自动压缩历史。',
   'loop.cacheExpired': '提示：距上次请求 {gap}，缓存已过期，本次需重新传输全部上下文。这属于正常现象（离开太久或服务端驱逐），不影响后续轮次。',
   'loop.compactFailed': '上下文已超过压缩阈值，但自动压缩没能生成可用摘要（请求失败或摘要质量不合格）。历史保持原样，本轮起不再重试自动压缩——同一会话内它大概率继续失败，重试只是重复消耗。请用 /compact 手动压缩，或 /new 重开会话；若配了 [compaction] model，检查那个模型/渠道是否可用。',
@@ -826,7 +827,7 @@ const zh = {
   'hook.blocked.noReason': '（hook 未给出原因）',
 
   // --- 错误码 → 建议用户动作（附加在 error 事件文案后；最小目录，见 errorAdvice）---
-  'error.advice.auth': '建议：API key 无效或权限不足，请检查 STEP_CODE_API_KEY 环境变量或 config.toml 中的 key 配置。',
+  'error.advice.auth': '建议：API key 无效或权限不足，请检查 X_CODE_API_KEY 环境变量或 config.toml 中的 key 配置。',
   'error.advice.rateLimit': '建议：限流持续存在，请稍后重试，或检查账户配额。',
   'error.emptyStream': '服务端返回了空响应：本轮没有产出正文，也没有工具调用。',
   'error.emptyStream.diagnostics': '  实测信息：{details}',
@@ -844,7 +845,7 @@ const zh = {
   // --- provider 工厂（cli.ts 在 setLocale 之后调用，翻得到）---
   'factory.unknownProvider': "未知服务商 provider='{provider}'。当前支持：{list}。",
   'factory.missingApiKey':
-    '缺少 API key（provider={provider}）。请设置环境变量 STEP_CODE_API_KEY、该服务商的惯例环境变量（anthropic→ANTHROPIC_API_KEY、openai→OPENAI_API_KEY），或在 ~/.step-code/config.toml 的 [providers] 渠道 / [models] 别名下写入 api_key（也可用 api_key_env 指定环境变量名）。',
+    '缺少 API key（provider={provider}）。请设置环境变量 X_CODE_API_KEY、该服务商的惯例环境变量（anthropic→ANTHROPIC_API_KEY、openai→OPENAI_API_KEY），或在 ~/.x-code/config.toml 的 [providers] 渠道 / [models] 别名下写入 api_key（也可用 api_key_env 指定环境变量名）。',
   'config.apiKey.channelMismatch':
     '渠道「{channel}」（type={channelType}）未配置自己的 key，但当前回落目标是顶层 provider（{topProvider}）的全局 key。跨服务商借用 key 会泄露到错误端点，已拒绝。请为该渠道配置 api_key 或 api_key_env，或将顶层 provider 改为 {channelType}。',
 
@@ -852,7 +853,7 @@ const zh = {
   'firstRun.title': '欢迎使用 X Code！',
   'firstRun.initTitle': 'X Code 初始化配置',
   'firstRun.hint': '未检测到 API key。请配置后继续使用：',
-  'firstRun.initHint': '配置或更新 API Key 与默认模型（写入 ~/.step-code/config.toml）：',
+  'firstRun.initHint': '配置或更新 API Key 与默认模型（写入 ~/.x-code/config.toml）：',
   'firstRun.optionPlan': 'StepFun Plan 订阅',
   'firstRun.optionApi': 'StepFun API 按量',
   'firstRun.optionCustom': '自定义 base_url',
@@ -888,9 +889,9 @@ const zh = {
   'firstRun.pasteTitle': '粘贴 API key',
   'firstRun.pasteHint': '从 https://platform.stepfun.com/interface-key 获取，粘贴后按 Enter 确认',
   'firstRun.pasteEscHint': 'Enter 确认 · Esc 返回',
-  'firstRun.initDone': '配置已保存：渠道 {provider}，默认模型 {model}（配置文件 ~/.step-code/config.toml）。',
+  'firstRun.initDone': '配置已保存：渠道 {provider}，默认模型 {model}（配置文件 ~/.x-code/config.toml）。',
   'firstRun.initCancelled': '已取消初始化配置，未修改任何文件。',
-  'firstRun.initRequiresTty': 'step-code init 需要在交互式终端（TTY）中运行。也可手动编辑 ~/.step-code/config.toml 或参考：{url}',
+  'firstRun.initRequiresTty': 'x-code init 需要在交互式终端（TTY）中运行。也可手动编辑 ~/.x-code/config.toml 或参考：{url}',
 } as const;
 
 /** 英文表：key 与 zh 一一对应（类型级强制，漏 key 直接编译报错）。 */
@@ -1073,14 +1074,14 @@ const en: Record<keyof typeof zh, string> = {
   'app.image.unsupported': 'Current model ({model}) does not support image input; {count} image(s) were not sent directly but were cached to disk (readable via read_media). Switch to a multimodal model with /model and try again.',
 
   'app.think.unavailable': 'The current provider does not send thinking-control fields, so thinking level is unavailable (set enabled = true under [thinking] in config.toml to turn it on).',
-  'app.memory.disabled': 'Memory is off. Enable with /memory on: the agent will record observed preferences and conventions into ~/.step-code/memory/ and .step-code/memory/ (observations do not take effect directly; they are promoted only after your review).',
+  'app.memory.disabled': 'Memory is off. Enable with /memory on: the agent will record observed preferences and conventions into ~/.x-code/memory/ and .x-code/memory/ (observations do not take effect directly; they are promoted only after your review).',
   'app.memory.nowOn': 'Memory enabled (saved to config.toml). The agent has been prompted to review this session for anything worth recording.',
   'app.memory.nowOff': 'Memory disabled (saved to config.toml). Existing memory files are kept; re-enabling restores them.',
   'app.memory.alreadyOn': 'Memory is already on.',
   'app.memory.alreadyOff': 'Memory is already off.',
   'app.memory.usage': 'Usage: /memory [on|off] (no argument lists current observations)',
-  'app.memory.listGlobal': 'Global memory (~/.step-code/memory/):',
-  'app.memory.listProject': 'Project memory (.step-code/memory/):',
+  'app.memory.listGlobal': 'Global memory (~/.x-code/memory/):',
+  'app.memory.listProject': 'Project memory (.x-code/memory/):',
   'app.memory.listEmpty': '  (none)',
   'app.memory.indexUsage': 'Index usage: {used} / {budget} chars',
   'app.memory.brokenHeader': 'Files with missing fields or parse failures:',
@@ -1402,7 +1403,7 @@ const en: Record<keyof typeof zh, string> = {
   'app.skill.reload.done': 'Skills reloaded: added [{added}] · removed [{removed}] · changed [{changed}]',
   'app.skill.reload.none': 'No skill changes (forced rescan done).',
   'app.skill.autoReload': 'Skill directory changed, auto-reloaded: added [{added}] · removed [{removed}] · changed [{changed}]',
-  'app.skill.conflict.header': '{count} skill name conflict(s); resolved by priority (plugin > extra dirs > project .step-code/skills > project .agents/skills > user-level):',
+  'app.skill.conflict.header': '{count} skill name conflict(s); resolved by priority (plugin > extra dirs > project .x-code/skills > project .agents/skills > user-level):',
   'app.skill.conflict.line': '"{name}": using {winner}, overriding {losers}',
   'app.agentsMd.truncated.header': 'AGENTS.md exceeds the total budget ({budget} KB); the following was not fully injected into the system prompt (raise agents_md_max_bytes in config.toml):',
   'app.agentsMd.truncated.line': '{path} (original {original} KB, only first {kept} KB injected)',
@@ -1614,6 +1615,7 @@ const en: Record<keyof typeof zh, string> = {
   'loop.continue.stop.stalled': 'The continuation produced almost nothing for {n} rounds in a row, suggesting a stalled loop, so auto-continue stopped. Raise max_tokens or switch models.',
   'loop.continue.stop.max': 'Still truncated after {n} automatic continuations; the continuation limit was reached. Reply "continue" to keep going manually, or raise max_tokens in config.toml.',
   'loop.continue.stop.maxWithLimit': 'Still truncated after {n} automatic continuations (max_tokens={limit}); the continuation limit was reached. Reply "continue" to keep going manually, or raise max_tokens in config.toml.',
+  'loop.compactHigh': 'Context usage remains high after compaction. It will be reassessed as the conversation grows.',
   'loop.autoCompacted': 'Context nearing the limit; history auto-compacted.',
   'loop.cacheExpired': 'Note: {gap} since the last request, so the prompt cache expired and the full context had to be re-sent. This is expected (idle gap or server-side eviction) and does not affect later turns.',
   'loop.compactFailed': 'Context is past the compaction threshold, but auto-compaction could not produce a usable summary (request failed or summary quality rejected). History is unchanged and auto-compaction will not be retried for the rest of this run — it would most likely keep failing and just burn requests. Use /compact manually or /new to restart; if you set [compaction] model, check that model/channel is reachable.',
@@ -1644,7 +1646,7 @@ const en: Record<keyof typeof zh, string> = {
   'hook.notice.failed': '[hook] {event} failed ({detail}), allowed: {command}',
   'hook.blocked.noReason': '(hook gave no reason)',
 
-  'error.advice.auth': 'Hint: the API key is invalid or lacks permission. Check the STEP_CODE_API_KEY environment variable or the key in config.toml.',
+  'error.advice.auth': 'Hint: the API key is invalid or lacks permission. Check the X_CODE_API_KEY environment variable or the key in config.toml.',
   'error.advice.rateLimit': 'Hint: rate limiting persists. Retry later, or check your account quota.',
   'error.emptyStream': 'The server returned an empty response: this turn produced no answer text and no tool calls.',
   'error.emptyStream.diagnostics': '  Observed: {details}',
@@ -1661,7 +1663,7 @@ const en: Record<keyof typeof zh, string> = {
 
   'factory.unknownProvider': "Unknown provider provider='{provider}'. Supported: {list}.",
   'factory.missingApiKey':
-    'Missing API key (provider={provider}). Set the STEP_CODE_API_KEY environment variable, the conventional variable for this provider (anthropic→ANTHROPIC_API_KEY, openai→OPENAI_API_KEY), or write api_key under a [providers] channel / under a [models] alias in ~/.step-code/config.toml (api_key_env may name an environment variable instead).',
+    'Missing API key (provider={provider}). Set the X_CODE_API_KEY environment variable, the conventional variable for this provider (anthropic→ANTHROPIC_API_KEY, openai→OPENAI_API_KEY), or write api_key under a [providers] channel / under a [models] alias in ~/.x-code/config.toml (api_key_env may name an environment variable instead).',
   'config.apiKey.channelMismatch':
     'Channel "{channel}" (type={channelType}) has no key of its own, but the fallback is the top-level provider ({topProvider}) global key. Borrowing a key across providers would send it to the wrong endpoint; refused. Configure api_key or api_key_env for this channel, or change the top-level provider to {channelType}.',
 
@@ -1669,7 +1671,7 @@ const en: Record<keyof typeof zh, string> = {
   'firstRun.title': 'Welcome to X Code!',
   'firstRun.initTitle': 'X Code Setup',
   'firstRun.hint': 'No API key detected. Please configure one to continue:',
-  'firstRun.initHint': 'Configure or update API key and default model (writes ~/.step-code/config.toml):',
+  'firstRun.initHint': 'Configure or update API key and default model (writes ~/.x-code/config.toml):',
   'firstRun.optionPlan': 'StepFun Plan Subscription',
   'firstRun.optionApi': 'StepFun API Pay-As-You-Go',
   'firstRun.optionCustom': 'Custom base_url',
@@ -1705,9 +1707,9 @@ const en: Record<keyof typeof zh, string> = {
   'firstRun.pasteTitle': 'Paste API key',
   'firstRun.pasteHint': 'Get one from https://platform.stepfun.com/interface-key, paste and press Enter',
   'firstRun.pasteEscHint': 'Enter to confirm · Esc to go back',
-  'firstRun.initDone': 'Configuration saved: provider {provider}, default model {model} (~/.step-code/config.toml).',
+  'firstRun.initDone': 'Configuration saved: provider {provider}, default model {model} (~/.x-code/config.toml).',
   'firstRun.initCancelled': 'Setup cancelled; no files were modified.',
-  'firstRun.initRequiresTty': 'step-code init requires an interactive terminal (TTY). You can also edit ~/.step-code/config.toml manually or see: {url}',
+  'firstRun.initRequiresTty': 'x-code init requires an interactive terminal (TTY). You can also edit ~/.x-code/config.toml manually or see: {url}',
 };
 
 /** 两张字典表（导出供测试遍历断言 key 一致性；生产代码请走 t()）。 */

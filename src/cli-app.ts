@@ -33,7 +33,7 @@ import type { WireEvent } from './agent/wirelog.js';
 import { buildSystemPrompt, isWorkMode, subagentListing, type WorkMode } from './agent/systemPrompt.js';
 import { loadAgentsMd, DEFAULT_AGENTS_MD_BUDGET_BYTES } from './agent/agentsMd.js';
 import { buildAgentRegistry, mergePluginAgents } from './agent/subagent/registry.js';
-import { loadConfig, resolveModelEntry, TomlParseError, type ConfigLoadDiagnostics, type StepCodeConfig } from './config/config.js';
+import { loadConfig, resolveModelEntry, TomlParseError, type ConfigLoadDiagnostics, type XCodeConfig } from './config/config.js';
 import { collectConfigWarnings } from './config/diagnostics.js';
 import { configureWebResultCache } from './tools/webCache.js';
 import { renderConfigDiagnostics } from './chat/configWarningText.js';
@@ -155,7 +155,7 @@ if (opts.mode !== undefined && !isWorkMode(opts.mode)) {
   process.exit(1);
 }
 const flagWorkMode: WorkMode | undefined = isWorkMode(opts.mode) ? opts.mode : undefined;
-let config: StepCodeConfig;
+let config: XCodeConfig;
 /** 启动自检的原始素材：loadConfig 内部解析 TOML 时回调带出（零重复读文件/解析）。 */
 let configDiagnostics: ConfigLoadDiagnostics | undefined;
 try {
@@ -441,8 +441,8 @@ async function runFirstRunSetup(): Promise<FirstRunResult> {
  */
 async function runBrokenConfigRecovery(
   err: TomlParseError,
-): Promise<{ config: StepCodeConfig; diagnostics: ConfigLoadDiagnostics | undefined } | null> {
-  const tomlPath = join(homedir(), '.step-code', 'config.toml');
+): Promise<{ config: XCodeConfig; diagnostics: ConfigLoadDiagnostics | undefined } | null> {
+  const tomlPath = join(homedir(), '.x-code', 'config.toml');
   // 打印解析失败的现场，让用户知道坏在哪、文件被备份到哪。
   console.error(`\n配置文件无法解析，已启动修复引导。\n  ${err.detail}\n`);
   const backupPath = `${tomlPath}.broken-${new Date().toISOString().replace(/[:.]/g, '-')}`;
@@ -514,7 +514,7 @@ const reloadSkills = (force = false): SkillRegistryDiff | null => {
 const agentsMdBudget = config.agentsMdMaxBytes ?? DEFAULT_AGENTS_MD_BUDGET_BYTES;
 const agentsMdResult = loadAgentsMd(cwd, undefined, config.agentsPaths, agentsMdBudget);
 const agentsMd = agentsMdResult.text;
-// 子 agent 注册表：内置 < 用户(~/.step-code/agents) < 项目(<cwd>/.step-code/agents) < plugin agents，同名后者覆盖。
+// 子 agent 注册表：内置 < 用户(~/.x-code/agents) < 项目(<cwd>/.x-code/agents) < plugin agents，同名后者覆盖。
 const subagentRegistry = buildAgentRegistry(cwd);
 // plugin agents：每个 .md 解析为一个 AgentDefinition，注册名加 <pluginId>: 前缀
 mergePluginAgents(subagentRegistry, plugins.map((p) => ({ id: p.id, agentDirs: p.agentDirs })));
@@ -564,12 +564,12 @@ ctx.bashAutoBackgroundOnTimeout = config.background?.bashAutoBackgroundOnTimeout
 const fileGuard = new FileGuard();
 ctx.fileGuard = fileGuard;
 
-// MCP 接入：读 ~/.step-code/mcp.json 拿到 server 配置（仅解析，连接不阻塞启动）。
+// MCP 接入：读 ~/.x-code/mcp.json 拿到 server 配置（仅解析，连接不阻塞启动）。
 const mcpManager = new McpManager();
 activeMcpManager = mcpManager;
 let mcpServerConfigs: Record<string, McpServerConfig> = {};
 try {
-  const mcpPath = join(homedir(), '.step-code', 'mcp.json');
+  const mcpPath = join(homedir(), '.x-code', 'mcp.json');
   if (existsSync(mcpPath)) {
     const mcpCfg = JSON.parse(readFileSync(mcpPath, 'utf8')) as { mcpServers?: Record<string, McpServerConfig> };
     mcpServerConfigs = mcpCfg.mcpServers ?? {};
@@ -689,7 +689,7 @@ if (opts.resume !== undefined) {
   const r = resumeSession(store, cwd, opts.session);
   if (r === null && opts.print !== undefined) {
     // -p 模式 + 显式 --session <id> 未命中：fail-fast（stderr 报错 + stream-json 发事件 + exit 2）
-    const sessionsDir = join(homedir(), '.step-code', 'sessions');
+    const sessionsDir = join(homedir(), '.x-code', 'sessions');
     process.stderr.write(`错误：会话 ${opts.session} 未找到（sessions 目录：${sessionsDir}）。\n`);
     if (opts.outputFormat === 'stream-json') {
       const requestId = `req-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
@@ -705,7 +705,7 @@ if (opts.resume !== undefined) {
   // --fork <id>：先恢复源会话，之后 forkSession() 分出新会话
   const r = resumeSession(store, cwd, opts.fork);
   if (r === null) {
-    const sessionsDir = join(homedir(), '.step-code', 'sessions');
+    const sessionsDir = join(homedir(), '.x-code', 'sessions');
     process.stderr.write(`错误：源会话 ${opts.fork} 未找到（sessions 目录：${sessionsDir}）。\n`);
     if (opts.print !== undefined) {
       process.stderr.write(`错误：无法 fork 不存在的会话 ${opts.fork}。\n`);
@@ -798,9 +798,9 @@ if (session.model !== '' && session.model !== config.model) {
   }
 }
 
-// 用户可配置 hooks（~/.step-code/config.toml [[hooks]]）+ plugin 声明的 hooks：全局唯一引擎，
+// 用户可配置 hooks（~/.x-code/config.toml [[hooks]]）+ plugin 声明的 hooks：全局唯一引擎，
 // PreToolUse/PostToolUse/Stop 叠加在 LoopHooks 之上（接口不动），UserPromptSubmit/SessionStart 在提交/启动点触发。
-// plugin hook 的 cwd 已固定为插件根并注入 STEP_CODE_PLUGIN_ROOT（加载时在 manifest 解析层完成）。
+// plugin hook 的 cwd 已固定为插件根并注入 X_CODE_PLUGIN_ROOT（加载时在 manifest 解析层完成）。
 // hookEngineRef 持有当前引擎：/reload 热重载后按新 [[hooks]] 整体换引用（对齐 skillsRef 模式），
 // 引擎构造廉价（纯数据装配，无连接），运行中的 turn 不受影响（hooks 按轮组装）。
 const hookEntries = [...(config.hooks ?? []), ...plugins.flatMap((p) => p.hooks)];
@@ -815,8 +815,8 @@ const hookEngineRef: { current: HookEngine | undefined } = {
  * 失败原子性：loadConfig 抛错时一步都不落，返回 error，旧配置整体保留。
  * 热应用决策（provider 重建、派生 state 同步、diff 反馈）全部在 App 的 case 'reload' 完成。
  */
-const reloadConfig = (): { config: StepCodeConfig } | { error: string } => {
-  let next: StepCodeConfig;
+const reloadConfig = (): { config: XCodeConfig } | { error: string } => {
+  let next: XCodeConfig;
   try {
     next = loadConfig(cwd, { provider: opts.provider, model: opts.model });
   } catch (e) {
@@ -1413,7 +1413,7 @@ if (opts.reflect === true) {
     //
     // 崩溃落盘：stderr 在退出后会被终端冲掉，用户反馈「闪退」时拿不到任何证据，
     // 无法区分是内存爆、渲染异常还是终端已死。所以除 stderr 外再写一份到
-    // ~/.step-code/crash-<时间戳>.log，带堆统计、rss、uptime 与终端尺寸，供事后定位。
+    // ~/.x-code/crash-<时间戳>.log，带堆统计、rss、uptime 与终端尺寸，供事后定位。
     // 写盘自身失败不能阻断终端恢复，整段 try/catch。
     const writeCrashDump = (kind: string, err: unknown): void => {
       try {
@@ -1453,7 +1453,7 @@ if (opts.reflect === true) {
     });
   }
   // 自更新启动检查：SEA 形态下发现新版本打一行提示（fail-open，绝不拖累启动）。
-  // 低频：同一版本只提示一次（state 文件记忆 suppressedVersion）；STEPCODE_DISABLE_UPDATE_CHECK 可关。
+  // 低频：同一版本只提示一次（state 文件记忆 suppressedVersion）；X_CODE_DISABLE_UPDATE_CHECK 可关。
   // 必须在 chat.start() 之前完成：进入 alt-screen 后 stderr 会被吞掉或行列错位。
   // （ACP 模式在前置分支已 return，此处只可能是交互 TUI。）
   if (opts.print === undefined) {

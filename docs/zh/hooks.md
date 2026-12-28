@@ -10,13 +10,13 @@ x-code 内部已有一层程序内挂载点（授权、结果后处理、续接�
 
 ## 配置
 
-在 `~/.step-code/config.toml` 用 `[[hooks]]` 数组声明，每条四字段：
+在 `~/.x-code/config.toml` 用 `[[hooks]]` 数组声明，每条四字段：
 
 ```toml
 [[hooks]]
 event = "PreToolUse"                          # 事件名
 matcher = "^bash$"                             # 可选正则，匹配工具名/事件标识
-command = "python ~/.step-code/hooks/guard.py" # 要执行的 shell 命令
+command = "python ~/.x-code/hooks/guard.py" # 要执行的 shell 命令
 timeout = 30                                   # 秒，可选，默认 30，硬顶 600
 ```
 
@@ -63,7 +63,7 @@ timeout = 30                                   # 秒，可选，默认 30，硬�
 
 ```python
 #!/usr/bin/env python3
-# ~/.step-code/hooks/guard.py
+# ~/.x-code/hooks/guard.py
 import json, sys
 
 data = json.load(sys.stdin)
@@ -79,9 +79,9 @@ sys.exit(0)           # 放行
 [[hooks]]
 event = "PreToolUse"
 matcher = "^(write_file|edit_file)$"
-command = "python ~/.step-code/hooks/guard.py"
+command = "python ~/.x-code/hooks/guard.py"
 ```
 
 ## 插件提供的 hooks
 
-插件也能声明 hooks（见[技能、插件与 MCP](./skills-and-mcp.md)）。插件 hook 复用同一套四字段与执行约定，区别在于 `command` 的工作目录固定为插件根目录，并注入 `STEP_CODE_PLUGIN_ROOT` 环境变量，方便引用插件内的脚本。安全语义与用户 hooks 一致（fail-open）。
+插件也能声明 hooks（见[技能、插件与 MCP](./skills-and-mcp.md)）。插件 hook 复用同一套四字段与执行约定，区别在于 `command` 的工作目录固定为插件根目录，并注入 `X_CODE_PLUGIN_ROOT` 环境变量，方便引用插件内的脚本。安全语义与用户 hooks 一致（fail-open）。

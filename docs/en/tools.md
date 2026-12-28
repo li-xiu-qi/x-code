@@ -5,7 +5,7 @@
 
 # Tools
 
-This page is the reference manual for Step Code's built-in tools: the full list of 48 tools, the parameters and behavioral limits of the file, multimodal, command, network, interaction, and orchestration tools, and the general mechanisms that run through all of them (validation, result feedback, parallel scheduling, permission gating).
+This page is the reference manual for X Code's built-in tools: the full list of 48 tools, the parameters and behavioral limits of the file, multimodal, command, network, interaction, and orchestration tools, and the general mechanisms that run through all of them (validation, result feedback, parallel scheduling, permission gating).
 
 Tools are invoked by the model itself; you never write call syntax by hand. The point of this document is to let you know what the model has at its disposal, where each tool's limits are, and which layer to suspect when something goes wrong.
 
@@ -192,7 +192,7 @@ Reads a local image file and passes its content back to the model as an inline i
 
 Behavioral limits:
 
-- **Automatic dedup on repeat reads**: when the same image file is read again, the tool compares the source file's sha256 against the session's read index. On a hit it returns only a text reference ("byte-identical to media #N already read") and does not re-deliver the visual block. Every delivered image is recorded in the session's `media-log.md` (`~/.step-code/sessions/<workdir>/media-log.md`) as `media #N`, and the model can grep that file to see which images this session has read. After viewing an important image, note a one-line conclusion (what it shows, key information) in your following reply, so you can continue from that conclusion after context compaction.
+- **Automatic dedup on repeat reads**: when the same image file is read again, the tool compares the source file's sha256 against the session's read index. On a hit it returns only a text reference ("byte-identical to media #N already read") and does not re-deliver the visual block. Every delivered image is recorded in the session's `media-log.md` (`~/.x-code/sessions/<workdir>/media-log.md`) as `media #N`, and the model can grep that file to see which images this session has read. After viewing an important image, note a one-line conclusion (what it shows, key information) in your following reply, so you can continue from that conclusion after context compaction.
 
 - **Hard read limit of 100 MB**: anything larger is rejected outright and never read into memory.
 - **Delivery budget of 4 MB**: beyond that the image is downsampled proportionally before delivery.
@@ -235,7 +235,7 @@ Viewing and terminating background tasks is done with `task_list` / `task_output
 
 Windows has no POSIX shell out of the box, so the `bash` tool probes for an interpreter in a fixed order (implemented in `src/tools/shellResolve.ts`):
 
-1. The environment variable `STEP_SHELL_PATH` (an explicit absolute path to the bash executable, highest priority)
+1. The environment variable `X_CODE_SHELL_PATH` (an explicit absolute path to the bash executable, highest priority)
 2. `bash` on PATH (excluding `System32\bash.exe`, the WSL launcher)
 3. A co-installed Git Bash inferred from the location of `git.exe` and from `git --exec-path`
 4. `InstallPath` under the Windows registry key `SOFTWARE\GitForWindows`
@@ -244,7 +244,7 @@ Windows has no POSIX shell out of the box, so the `bash` tool probes for an inte
 7. busybox-w32
 8. PowerShell (`pwsh` preferred, falling back to `powershell`)
 
-A hit in the first five steps means a POSIX shell of the Git Bash family. When all eight steps come up empty it **errors out directly**, pointing you to install Git for Windows or set `STEP_SHELL_PATH`, and it does **not fall back to `cmd.exe`**: `cmd` does not understand Unix syntax, so falling back to it would be "runs but gets everything wrong", which is harder to diagnose than an explicit error.
+A hit in the first five steps means a POSIX shell of the Git Bash family. When all eight steps come up empty it **errors out directly**, pointing you to install Git for Windows or set `X_CODE_SHELL_PATH`, and it does **not fall back to `cmd.exe`**: `cmd` does not understand Unix syntax, so falling back to it would be "runs but gets everything wrong", which is harder to diagnose than an explicit error.
 
 On POSIX platforms none of this probing happens; `$SHELL` is used directly, defaulting to `/bin/bash`.
 

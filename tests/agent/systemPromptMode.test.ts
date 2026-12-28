@@ -101,7 +101,7 @@ describe('resolveWorkMode 与 loadConfig work_mode 接线', () => {
   let dir: string;
 
   beforeEach(() => {
-    dir = mkdtempSync(join(tmpdir(), 'stepcode-workmode-'));
+    dir = mkdtempSync(join(tmpdir(), 'xcode-workmode-'));
     home.path = dir;
   });
 
@@ -111,7 +111,7 @@ describe('resolveWorkMode 与 loadConfig work_mode 接线', () => {
   });
 
   function writeHomeConfig(content: string): void {
-    const cfgDir = join(dir, '.step-code');
+    const cfgDir = join(dir, '.x-code');
     mkdirSync(cfgDir, { recursive: true });
     writeFileSync(join(cfgDir, 'config.toml'), content, 'utf8');
   }

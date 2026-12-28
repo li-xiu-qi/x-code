@@ -19,7 +19,7 @@ export interface SkillActivationCache {
 }
 
 export function defaultSessionsRoot(): string {
-  return join(homedir(), '.step-code', 'sessions');
+  return join(homedir(), '.x-code', 'sessions');
 }
 
 export function skillActivationBucket(cwd: string, sessionsRoot = defaultSessionsRoot()): string {

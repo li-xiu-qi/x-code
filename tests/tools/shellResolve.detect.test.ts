@@ -39,7 +39,7 @@ function setPlatform(p: NodeJS.Platform): void {
 beforeEach(() => {
   resetShellCache();
   setPlatform('win32');
-  delete process.env['STEP_SHELL_PATH'];
+  delete process.env['X_CODE_SHELL_PATH'];
   // 默认：所有外部命令失败、所有路径不存在
   execImpl = () => {
     throw new Error('ENOENT');
@@ -60,9 +60,9 @@ describe('detectShell 降级链（Windows mock）', () => {
     expect(r.cmd).toBe('');
   });
 
-  it('STEP_SHELL_PATH 命中 → posix，直接用指定 bash', () => {
+  it('X_CODE_SHELL_PATH 命中 → posix，直接用指定 bash', () => {
     const p = 'D:\\portable\\git\\bin\\bash.exe';
-    process.env['STEP_SHELL_PATH'] = p;
+    process.env['X_CODE_SHELL_PATH'] = p;
     existsImpl = (x) => x === p;
     const r = resolveShell();
     expect(r.family).toBe('posix');

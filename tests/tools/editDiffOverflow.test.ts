@@ -19,17 +19,17 @@ let previousOutputOverride: string | undefined;
 beforeEach(() => {
   workDir = mkdtempSync(join(tmpdir(), 'editdiff-work-'));
   fakeHome = mkdtempSync(join(tmpdir(), 'editdiff-home-'));
-  previousTestHome = process.env.STEP_CODE_TEST_HOME;
+  previousTestHome = process.env.X_CODE_TEST_HOME;
   previousOutputOverride = process.env[TOOL_OUTPUT_DIR_ENV];
-  process.env.STEP_CODE_TEST_HOME = fakeHome;
+  process.env.X_CODE_TEST_HOME = fakeHome;
   delete process.env[TOOL_OUTPUT_DIR_ENV];
 });
 
 afterEach(() => {
   rmSync(workDir, { recursive: true, force: true });
   rmSync(fakeHome, { recursive: true, force: true });
-  if (previousTestHome === undefined) delete process.env.STEP_CODE_TEST_HOME;
-  else process.env.STEP_CODE_TEST_HOME = previousTestHome;
+  if (previousTestHome === undefined) delete process.env.X_CODE_TEST_HOME;
+  else process.env.X_CODE_TEST_HOME = previousTestHome;
   if (previousOutputOverride === undefined) delete process.env[TOOL_OUTPUT_DIR_ENV];
   else process.env[TOOL_OUTPUT_DIR_ENV] = previousOutputOverride;
 });
@@ -106,20 +106,20 @@ describe('edit_file diff 截断：完整 diff 落盘替代 Ctrl+O 假承诺', ()
     const res = await editFileTool.execute({ path: f, old_string: 'hello', new_string: 'world' }, ctx());
     expect(res.isError).toBeFalsy();
     expect(res.content).not.toContain('完整 diff 已存');
-    expect(existsSync(join(workDir, '.step-code', 'tool-output'))).toBe(false);
+    expect(existsSync(join(workDir, '.x-code', 'tool-output'))).toBe(false);
   });
 
-  it('现有项目 .step-code/tool-output 目录显式选择本地存储并返回相对路径', async () => {
+  it('现有项目 .x-code/tool-output 目录显式选择本地存储并返回相对路径', async () => {
     const f = join(workDir, 'big.txt');
     const { oldText, newText } = bigEdit();
     writeFileSync(f, oldText, 'utf8');
-    mkdirSync(join(workDir, '.step-code', 'tool-output'), { recursive: true });
+    mkdirSync(join(workDir, '.x-code', 'tool-output'), { recursive: true });
 
     const res = await editFileTool.execute(
       { path: f, old_string: oldText, new_string: newText },
       ctx(),
     );
-    const m = res.content.match(/完整 diff 已存 (\.step-code\/tool-output\/\S+\.log)/);
+    const m = res.content.match(/完整 diff 已存 (\.x-code\/tool-output\/\S+\.log)/);
     expect(m).toBeTruthy();
     expect(isPathWithin(workDir, resolve(workDir, m![1]!))).toBe(true);
     expect(existsSync(resolve(workDir, m![1]!))).toBe(true);

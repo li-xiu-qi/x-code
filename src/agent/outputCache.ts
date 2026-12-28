@@ -8,7 +8,7 @@ import { existsSync, mkdirSync, readFileSync, statSync, unlinkSync, writeFileSyn
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 
-const CACHE_DIR = join(homedir(), '.step-code', 'output-cache');
+const CACHE_DIR = join(homedir(), '.x-code', 'output-cache');
 const MAX_CACHE_AGE_MS = 30 * 60 * 1000; // 30 分钟
 const MAX_CACHE_BYTES = 200 * 1024 * 1024; // 200 MB 总上限
 const MAX_INLINE_CHARS = 4096; // 超过此阈值 offload
