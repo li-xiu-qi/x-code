@@ -86,7 +86,7 @@ export function formatElapsed(ms: number): string {
 
 export interface StatusState {
   mode: PermissionMode;
-  /** 工作模式：writing 时显示 writing 徽标；code 或缺省不显示，保持默认界面不变。 */
+  /** 工作模式：writing / general 时显示对应徽标；code 或缺省不显示，保持默认界面不变。 */
   workMode?: WorkMode;
   planMode: boolean;
   model: string;
@@ -139,7 +139,7 @@ export class StatusLine implements Component {
     const s = this.state;
     const badges: string[] = [];
     badges.push(s.planMode ? c.accent('plan') : c.mode(s.mode)(s.mode));
-    if (s.workMode === 'writing') badges.push(c.accent('writing'));
+    if (s.workMode === 'writing' || s.workMode === 'general') badges.push(c.accent(s.workMode));
     badges.push(c.toolName(s.model));
     if (s.thinking !== undefined) badges.push(c.dim(`think:${s.thinking}`));
     badges.push(s.busy ? c.warn('busy') : c.dim('ready'));

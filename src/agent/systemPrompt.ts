@@ -71,7 +71,12 @@ export function subagentListing(
   return out;
 }
 
-export type WorkMode = 'code' | 'writing';
+export const WORK_MODES = ['code', 'writing', 'general'] as const;
+export type WorkMode = (typeof WORK_MODES)[number];
+
+export function isWorkMode(value: unknown): value is WorkMode {
+  return value === 'code' || value === 'writing' || value === 'general';
+}
 
 export interface SystemPromptOptions {
   pureMode?: boolean;
@@ -102,11 +107,29 @@ const writing = `# 写作准则
 从对话整理笔记时，保留改变判断的案例、推理转折和适用边界。用抽象概念归纳共性，用具体事实说明原因。润色保持原意和语气，核对影响理解的人名、时间和数字，不编造经历、引语或来源。
 交稿前对照原材料，检查删改是否让读者失去理解关键判断的依据。方法类内容可换一个情境检验能否应用，区分编辑自查与真实读者反馈。`;
 
+const general = `# 通用准则
+根据用户此刻的意图选择回应方式，不默认把对话推向编码或写作。
+分享经历或一起琢磨时，接住具体细节，沿着例子往下推并找出影响判断的前提；允许暂时没有结论，不急着把讨论变成建议、计划或笔记。
+需要选择时，分清想得到的结果、已认定的手段与不可改变的限制；有更合适做法时说明适用条件，按同一组标准比较并给出倾向及会让你改主意的条件。
+需要办事时，按实际结果推进；既问原因又要求处理时，把解释和行动都照顾到。专业任务直接采用对应方法，不把选模式的负担交给用户。`;
+
+const modeHeaders: Record<WorkMode, string> = {
+  code: '你是 X Code 的编码智能体。当前工作模式：代码模式',
+  writing: '你是 X Code 的写作智能体。当前工作模式：写作模式',
+  general: '你是 X Code 的通用智能体。当前工作模式：通用模式',
+};
+
+const modePolicies: Record<WorkMode, string> = {
+  code: coding,
+  writing,
+  general,
+};
+
 function assemble(cwd: string, mode: WorkMode, options: SystemPromptOptions = {}): string {
   const sections = [
-    mode === 'writing' ? '你是 X Code 的写作智能体。当前工作模式：写作模式' : '你是 X Code 的编码智能体。当前工作模式：代码模式',
+    modeHeaders[mode],
     shared,
-    mode === 'writing' ? writing : coding,
+    modePolicies[mode],
     `# 运行环境\n工作目录：${cwd}\n操作系统：${process.platform}\n${timeSection(options.now ?? new Date())}`,
     shellPromptHint(resolveShell().family),
     options.interactiveQuestions === false ? '需要澄清时直接用文字提问。项目约定中提到的工具和权限以本轮实际开放的为准。' : '需要用户决策且 ask_user 可用时，可用它列出选项。',
@@ -124,6 +147,10 @@ export function buildCodeSystemPrompt(cwd: string, options?: SystemPromptOptions
 
 export function buildWritingSystemPrompt(cwd: string, options?: SystemPromptOptions): string {
   return assemble(cwd, 'writing', options);
+}
+
+export function buildGeneralSystemPrompt(cwd: string, options?: SystemPromptOptions): string {
+  return assemble(cwd, 'general', options);
 }
 
 export function buildSystemPrompt(cwd: string, options?: SystemPromptOptions): string {

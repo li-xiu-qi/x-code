@@ -1628,12 +1628,12 @@ export function resolvePermissionMode(raw: unknown): PermissionMode | undefined 
  * 未配置返回 undefined（键不进结果对象，缺省 code 由消费方落）；合法值原样返回；
  * 非法值抛配置错误（与 permission_mode 同一口径，doctor 复用本抛错路径 exit 1）。
  * @param raw config.toml 里 work_mode 的原始值（可能为 undefined / 非字符串）。
- * @throws 值存在但不是 'code' | 'writing'。
+ * @throws 值存在但不是 'code' | 'writing' | 'general'。
  */
 export function resolveWorkMode(raw: unknown): WorkMode | undefined {
   if (raw === undefined) return undefined;
-  if (raw === 'code' || raw === 'writing') return raw;
-  throw new Error(`work_mode=${JSON.stringify(raw)} 非法（可用：code | writing）。`);
+  if (raw === 'code' || raw === 'writing' || raw === 'general') return raw;
+  throw new Error(`work_mode=${JSON.stringify(raw)} 非法（可用：code | writing | general）。`);
 }
 
 /**

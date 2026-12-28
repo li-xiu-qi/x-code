@@ -8,6 +8,7 @@ import { SessionStore } from '../session/store.js';
 import { GoalStore } from '../agent/goal/store.js';
 import { configureLogger } from '../utils/logger.js';
 import { resolveStartupMode } from '../agent/permission/mode.js';
+import { isWorkMode } from '../agent/systemPrompt.js';
 import { acpThinkingEfforts, startAcpServer } from './server.js';
 
 export async function runAcp(options: {
@@ -111,13 +112,14 @@ export async function runAcp(options: {
     flag: options.acpManual ? 'manual' : options.yolo ? 'yolo' : options.auto ? 'auto' : undefined,
     config: baseConfig.permissionMode,
   });
-  if (options.mode !== undefined && options.mode !== 'code' && options.mode !== 'writing') {
-    throw new Error('Invalid --mode (expected code or writing)');
+  if (options.mode !== undefined && !isWorkMode(options.mode)) {
+    throw new Error('Invalid --mode (expected code, writing, or general)');
   }
   const legacy = process.env.STEP_CODE_PROFILE;
   const mode = options.mode ?? (legacy === 'writing' ? 'writing'
+    : legacy === 'general' ? 'general'
     : legacy === 'coding' || legacy === 'code' ? 'code' : baseConfig.workMode);
-  const profile = mode === 'writing' ? 'writing' : 'coding';
+  const profile = mode === 'writing' ? 'writing' : mode === 'general' ? 'general' : 'coding';
   await startAcpServer({
     protocol, config, cwd, provider, model: defaultModel, providerName, loadRuntime, resolveModel,
     permissionMode, profile,

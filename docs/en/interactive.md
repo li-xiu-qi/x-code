@@ -35,7 +35,7 @@ The table below lists the main commands (`/skill reload` is listed separately: i
 | `/model [alias]` | With no argument, opens the interactive picker (shows only the current model when no `[models]` are registered); with an argument, switches directly |
 | `/think [level\|off]` | Thinking depth. With no argument, opens the level picker; with an argument, switches directly; `off` stops sending the thinking field for this session |
 | `/permission [manual\|auto\|yolo]` | With no argument, shows the current tier; with an argument, switches (an invalid value behaves like no argument: it only shows, it does not switch) |
-| `/mode [code\|writing]` | With no argument, shows the current work mode and available values; with an argument, switches between code mode (default) and writing mode. Takes effect on the next turn, persists with the session, and does not write back to config.toml |
+| `/mode [code\|writing\|general]` | With no argument, shows the current work mode and available values; with an argument, switches between code mode (default), writing mode, and general mode. Takes effect on the next turn, persists with the session, and does not write back to config.toml |
 | `/yolo` | Switch straight to yolo (allow everything) |
 | `/auto` | Switch straight to auto (writes allowed, bash needs approval) |
 | `/plan` | Toggle plan mode (session-level state, persisted on toggle) |
@@ -278,7 +278,7 @@ x-code export-debug-zip [sessionId]       # export a debug bundle
 |------|------|
 | `-p, --print <prompt>` | Run a single instruction non-interactively |
 | `-y, --yolo` / `--auto` | Permission tier: allow everything / allow writes |
-| `--mode <mode>` | Work mode: `code` (default) or `writing`; any other value fails at startup |
+| `--mode <mode>` | Work mode: `code` (default), `writing`, or `general`; any other value fails at startup |
 | `-c, --continue` | Continue the most recent session in the current directory |
 | `-r, --resume [id]` | Resume a session (opens the picker when no id is given) |
 | `--session <id>` | Resume a specific session |

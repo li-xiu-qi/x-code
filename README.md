@@ -42,6 +42,7 @@ If you see `Usage: x-code [options]`, the CLI is ready. Help runs without a key.
 ```bash
 node dist/main.js --mode code
 node dist/main.js --mode writing
+node dist/main.js --mode general
 ```
 
 Run `pnpm link --global` in the source directory to use `x-code` from your own project. Code mode is the default. Use `x-code --resume` to pick a conversation or `x-code --fork <id>` to try another approach in a copy.

@@ -56,13 +56,13 @@ Before writing files or running commands, a confirmation prompt appears (this is
 x-code -p "find all TODOs under src"   # non-interactive: print the result and exit
 x-code --continue                      # resume the previous session
 x-code --resume                        # open the session picker
-x-code --mode writing                  # start in writing mode (default is code mode)
+x-code --mode writing                  # start in writing mode (code / writing / general; default is code)
 ```
 
 Inside the interactive interface:
 
 - `/help` lists every command
-- `/mode [code|writing]` shows or switches between code and writing mode (applies from the next turn and is saved with the session)
+- `/mode [code|writing|general]` shows or switches between code, writing, and general mode (applies from the next turn and is saved with the session)
 - `/new` starts a new session
 - `/compact` compacts the context manually
 - `/exit` quits

@@ -68,7 +68,7 @@ export const SLASH_COMMANDS: SlashCommand[] = [
     describe: 'cmd.mode',
     getArgumentCompletions: (partial) => {
       const q = partial.toLowerCase();
-      return ['code', 'writing']
+      return ['code', 'writing', 'general']
         .filter((m) => q === '' || m.startsWith(q))
         .map((m) => ({ value: m, description: t(`cmd.mode.mode.${m}`) }));
     },

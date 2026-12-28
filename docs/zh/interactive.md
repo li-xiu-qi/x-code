@@ -30,7 +30,7 @@ pi-tui 终端界面：顶部欢迎框，中间是会话流（你的输入、模�
 | `/model [别名]` | 无参打开交互式选择器（未登记 `[models]` 时只显示当前模型），带参直切 |
 | `/think [档位\|off]` | 思考深度。无参打开档位选择器，带参直切，`off` 本会话停发 thinking 字段 |
 | `/permission [manual\|auto\|yolo]` | 无参显示当前档位，带参切换（非法值等同无参，只显示不切） |
-| `/mode [code\|writing]` | 无参显示当前工作模式与可选值，带参切换代码模式（默认）或写作模式；切换下一轮生效并随会话持久化，不写回 config.toml |
+| `/mode [code\|writing\|general]` | 无参显示当前工作模式与可选值，带参切换代码模式（默认）、写作模式或通用模式；切换下一轮生效并随会话持久化，不写回 config.toml |
 | `/yolo` | 直接切到 yolo（全部放行） |
 | `/auto` | 直接切到 auto（写放行，bash 需确认） |
 | `/plan` | 开关计划模式（会话级状态，切换即落盘） |
@@ -273,7 +273,7 @@ x-code export-debug-zip [sessionId]       # 导出调试包
 |------|------|
 | `-p, --print <prompt>` | 非交互执行单条指令 |
 | `-y, --yolo` / `--auto` | 权限模式：全放行 / 写放行 |
-| `--mode <mode>` | 工作模式：`code`（默认）或 `writing`（写作模式），其他值启动报错 |
+| `--mode <mode>` | 工作模式：`code`（默认）、`writing`（写作模式）或 `general`（通用模式），其他值启动报错 |
 | `-c, --continue` | 续接当前目录最近会话 |
 | `-r, --resume [id]` | 恢复会话（无 id 时开选择器） |
 | `--session <id>` | 恢复指定会话 |

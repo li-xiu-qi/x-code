@@ -30,7 +30,7 @@ import { forEachBlockDeep, stored, type StoredMessage } from './agent/message.js
 import { BackgroundManager } from './agent/background/manager.js';
 import { buildSettleMessage, notificationIdFor } from './agent/background/notify.js';
 import type { WireEvent } from './agent/wirelog.js';
-import { buildSystemPrompt, subagentListing, type WorkMode } from './agent/systemPrompt.js';
+import { buildSystemPrompt, isWorkMode, subagentListing, type WorkMode } from './agent/systemPrompt.js';
 import { loadAgentsMd, DEFAULT_AGENTS_MD_BUDGET_BYTES } from './agent/agentsMd.js';
 import { buildAgentRegistry, mergePluginAgents } from './agent/subagent/registry.js';
 import { loadConfig, resolveModelEntry, TomlParseError, type ConfigLoadDiagnostics, type StepCodeConfig } from './config/config.js';
@@ -150,11 +150,11 @@ if (opts.yolo === true && opts.auto === true) {
 // flag > config.permission_mode > 会话存储 mode > manual 的链解析（见 resolveStartupMode）。
 const flagMode: PermissionMode | undefined = opts.yolo === true ? 'yolo' : opts.auto === true ? 'auto' : undefined;
 // --mode 非法值直接报错退出（与 --yolo/--auto 参数错误同一口径）
-if (opts.mode !== undefined && opts.mode !== 'code' && opts.mode !== 'writing') {
-  console.error(`错误：--mode=${opts.mode} 非法（可用：code | writing）。`);
+if (opts.mode !== undefined && !isWorkMode(opts.mode)) {
+  console.error(`错误：--mode=${opts.mode} 非法（可用：code | writing | general）。`);
   process.exit(1);
 }
-const flagWorkMode: WorkMode | undefined = opts.mode === 'code' || opts.mode === 'writing' ? opts.mode : undefined;
+const flagWorkMode: WorkMode | undefined = isWorkMode(opts.mode) ? opts.mode : undefined;
 let config: StepCodeConfig;
 /** 启动自检的原始素材：loadConfig 内部解析 TOML 时回调带出（零重复读文件/解析）。 */
 let configDiagnostics: ConfigLoadDiagnostics | undefined;

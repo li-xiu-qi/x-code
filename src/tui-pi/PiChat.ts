@@ -29,7 +29,7 @@ import { logDebug } from '../utils/logger.js';
 import type { StreamEvent } from '../agent/background/manager.js';
 import { emitTerminalNotification } from '../agent/background/terminal-notify.js';
 import { decide, planModeDenyReason, type PermissionMode } from '../agent/permission/mode.js';
-import type { WorkMode } from '../agent/systemPrompt.js';
+import { isWorkMode, type WorkMode } from '../agent/systemPrompt.js';
 import { createSubagentRunner } from '../agent/subagent/runner.js';
 import { buildAgentRegistry, mergePluginAgents, type PluginAgentSource } from '../agent/subagent/registry.js';
 import type { RunSubagentFn } from '../agent/subagent/types.js';
@@ -3838,7 +3838,7 @@ ${task.output === '' ? '（暂无输出）' : task.output}`,
 
   private changeWorkMode(arg: string): void {
     const next = arg.trim().toLowerCase();
-    if (next === 'code' || next === 'writing') {
+    if (isWorkMode(next)) {
       this.workMode = next;
       // 下一轮 composeSystem 经 buildSystemPrefix(this.workMode) 取新前缀，无需重建 provider。
       // 与 /permission 一致不回写 config.toml：常驻默认须由用户显式编辑 work_mode。

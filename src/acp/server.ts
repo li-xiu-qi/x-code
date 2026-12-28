@@ -48,6 +48,7 @@ import { thinkLevelsOf, thinkStatusLabel, thinkStreamParam } from '../chat/think
 import type { ChatProvider } from '../provider/types.js';
 import { isSystemAuthoredUser, stored, type StoredMessage } from '../agent/message.js';
 import type { LoopHooks, ToolCallRequest, Authorization } from '../agent/hooks.js';
+import { isWorkMode, type WorkMode } from '../agent/systemPrompt.js';
 import { decide, type PermissionMode } from '../agent/permission/mode.js';
 import { VERSION } from '../version.js';
 import type { SessionStore, SessionData } from '../session/store.js';
@@ -271,7 +272,7 @@ interface SessionMcpState {
 }
 
 interface AcpSession {
-  workMode?: 'code' | 'writing';
+  workMode?: WorkMode;
   goal: GoalMode;
   steering?: { turnId: string; queue: string[]; pauseRequested?: boolean };
   work?: AcpWork;
@@ -326,8 +327,8 @@ export interface AcpServerOptions {
   loadRuntime?: () => Promise<AcpRuntime>;
   /** 启动权限模式：手动（缺省）/ auto / yolo。yolo 下写与执行类工具不再发权限请求。 */
   permissionMode?: PermissionMode;
-  /** 提示词 profile：coding（缺省）或 writing（仅换身份与表达要求，不改变工具层）。 */
-  profile?: 'coding' | 'writing';
+  /** 提示词 profile：coding（缺省）、writing 或 general（仅换身份与模式准则，不改变工具层）。 */
+  profile?: 'coding' | 'writing' | 'general';
 }
 
 export interface AcpServerStreams {
@@ -538,7 +539,7 @@ function handleInitialize(
         ...(hasStore ? { stepCodeDurableSessions: true, stepCodeHistoryRoles: true } : {}),
         ...(opts.sessionStorageIsolated ? { stepCodeIsolatedSessionStorage: true } : {}),
         xcodePermissionMode: opts.permissionMode ?? 'manual',
-        xcodeDefaultWorkMode: opts.profile === 'writing' ? 'writing' : 'code',
+        xcodeDefaultWorkMode: defaultWorkMode(opts),
         stepCodeModels: opts.modelOptions ?? [...models].map(([id, displayName]) => ({ id, displayName, isDefault: id === currentModel })),
       },
       // MCP 在会话创建或恢复时连接；创建后的活动会话不支持热挂。
@@ -560,8 +561,12 @@ export function acpThinkingEfforts(config: StepCodeConfig): {
   return { supportedEfforts, defaultEffort: isThinkingLevelName(level) && supportedEfforts.includes(level) ? level : 'none' };
 }
 
-function currentMode(session: AcpSession, opts: AcpServerOptions): 'code' | 'writing' {
-  return session.workMode ?? session.data?.workMode ?? (opts.profile === 'writing' ? 'writing' : 'code');
+function defaultWorkMode(opts: AcpServerOptions): WorkMode {
+  return opts.profile === 'writing' ? 'writing' : opts.profile === 'general' ? 'general' : 'code';
+}
+
+function currentMode(session: AcpSession, opts: AcpServerOptions): WorkMode {
+  return session.workMode ?? session.data?.workMode ?? defaultWorkMode(opts);
 }
 
 function checkedConfig(session: AcpSession, opts: AcpServerOptions): StepCodeConfig {
@@ -590,7 +595,7 @@ function sessionConfigOptions(session: AcpSession, opts: AcpServerOptions): Arra
   }];
   options.push({
     id: 'work_mode', category: 'mode', name: '工作模式', type: 'select', currentValue: currentMode(session, opts),
-    options: [{ value: 'code', name: '编程' }, { value: 'writing', name: '写作' }],
+    options: [{ value: 'code', name: '编程' }, { value: 'writing', name: '写作' }, { value: 'general', name: '通用' }],
   });
   options.push({
     id: 'work_depth', name: '工作深度（提示词）', type: 'select', currentValue: session.depth ?? config.acpPresetDepth ?? 'default',
@@ -1029,7 +1034,7 @@ function handleSetConfigOption(
     return { configOptions: sessionConfigOptions(session, opts) };
   }
   if (optionId === 'work_mode') {
-    if (rawValue !== 'code' && rawValue !== 'writing') throw new InvalidParamsError('Expected code or writing');
+    if (!isWorkMode(rawValue)) throw new InvalidParamsError('Expected code, writing, or general');
     if (session.controller) throw new InvalidParamsError('Cannot change work mode during a turn');
     if (session.data && opts.store) {
       const next = { ...session.data, workMode: rawValue } satisfies SessionData;

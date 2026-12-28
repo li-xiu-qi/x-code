@@ -42,6 +42,7 @@ node dist/main.js --help
 ```bash
 node dist/main.js --mode code
 node dist/main.js --mode writing
+node dist/main.js --mode general
 ```
 
 在源码目录执行 `pnpm link --global` 后，就能在目标项目中运行 `x-code`。默认进入编程模式。用 `x-code --resume` 选择历史会话，或用 `x-code --fork <id>` 在副本中尝试另一种方案。

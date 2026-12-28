@@ -55,13 +55,13 @@ x-code
 x-code -p "在 src 下找出所有 TODO"   # 非交互：执行完打印结果退出
 x-code --continue                    # 续接上次会话
 x-code --resume                      # 打开会话选择器
-x-code --mode writing                # 以写作模式启动（默认 code 代码模式）
+x-code --mode writing                # 以写作模式启动（可选 code / writing / general，默认 code）
 ```
 
 交互界面里：
 
 - `/help` 查看全部命令
-- `/mode [code|writing]` 查看或切换代码 / 写作工作模式（下一轮生效，随会话保存）
+- `/mode [code|writing|general]` 查看或切换代码 / 写作 / 通用工作模式（下一轮生效，随会话保存）
 - `/new` 开新会话
 - `/compact` 手动压缩上下文
 - `/exit` 退出

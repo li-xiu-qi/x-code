@@ -99,7 +99,8 @@ it('negotiates ACP and switches the model before connecting to a provider or slo
     const mode = (currentValue: string) => expect.objectContaining({ id: 'work_mode', currentValue });
     expect(configOptions).toContainEqual(mode('writing'));
     const change = (value: string) => request('session/set_config_option', { sessionId, configId: 'work_mode', value });
-    await expect(change('invalid')).rejects.toThrow(/code or writing/);
+    await expect(change('invalid')).rejects.toThrow(/code, writing, or general/);
+    expect((await change('general')).configOptions).toContainEqual(mode('general'));
     expect((await change('code')).configOptions).toContainEqual(mode('code'));
     const depth = expect.objectContaining({ id: 'work_depth', currentValue: 'high' });
     await request('session/prompt', { sessionId, prompt: [{ type: 'text', text: 'X Code depth high' }] });
