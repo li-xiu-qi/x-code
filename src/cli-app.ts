@@ -88,7 +88,8 @@ export async function runApp(program: Command): Promise<void> {
 // （Node 内置 fetch 默认不读代理）。
 configureProxyFromEnv();
 const opts = program.opts<{
-  print?: string;
+  print?: string | boolean;  // -p 不带值时 commander 给 true（从 stdin 读）
+  promptFile?: string;
   reflect?: boolean;
   cwd?: string;
   yolo?: boolean;
@@ -105,11 +106,21 @@ const opts = program.opts<{
   skills?: boolean;  // commander 的 --no-skills 会转成 skills: false
   agentsMd?: boolean;  // commander 的 --no-agents-md 会转成 agentsMd: false
 }>();
+// --prompt-file 与 -p 互斥：无论是带值的 -p "..." 还是无值走 stdin 的 -p，同时给出都有歧义。
+// 校验通过后把 opts.print 归一为 true，让后续所有 opts.print !== undefined 的非交互分支统一生效。
+if (opts.promptFile !== undefined) {
+  if (opts.print !== undefined) {
+    process.stderr.write('错误：--prompt-file 不能与 -p/--print 同时使用（--prompt-file 已隐含非交互模式，请去掉 -p）。\n');
+    process.exit(1);
+  }
+  opts.print = true;
+}
 // 终端复位兜底必须装在这里，不能只装在交互分支里：FirstRun 引导（缺 API key / 坏 TOML
 // 恢复）与 --resume 不带 id 的会话选择器都会起一个带鼠标上报的 alt-screen，成功后紧跟
 // process.exit()，恢复序列同样会被截断——而这两条路径都在交互分支之前，其中坏 TOML
 // 恢复就在下面这个 catch 里。
-installTerminalResetGuard(false);
+// Keep print results and redirected stdout free of terminal control sequences.
+installTerminalResetGuard(!process.stdout.isTTY || opts.print !== undefined || opts.reflect === true);
 // SIGHUP/SIGTERM 兜底：Windows 上控制台窗口关闭会对 Node 生成 SIGHUP，且约 10 秒后
 // 无条件强杀（Node 官方文档）；此前这条路径零证据零清理（终端污染形态的来源之一）。
 // 这里记一条 signal 记录后立即 process.exit——exit 事件会带起终端复位序列与
@@ -186,7 +197,7 @@ setLocale(config.language ?? 'zh');
 configureWebResultCache(config);
 
 // 配置启动自检：把 loadConfig 静默跳过/降级的项摆到用户面前（正常配置下零输出）。
-// 规则与 `step-code doctor config` 共用 collectConfigWarnings，两个入口不会给出不同结论。
+// 规则与 `x-code doctor config` 共用 collectConfigWarnings，两个入口不会给出不同结论。
 // 必须放在 setLocale 之后——文案走 i18n 查表。呈现通道按运行模式分流（见下方两处）：
 // 交互 TUI 走转录区 note（交互模式独占终端，绝不写 stderr/stdout），非交互走 stderr。
 const configWarnings = configDiagnostics !== undefined ? collectConfigWarnings(configDiagnostics.rawToml) : [];
@@ -342,7 +353,7 @@ if (program.args[0] === 'subagents') {
   } else if (sub === 'search') {
     const query = program.args[2];
     if (query === undefined || query.length === 0) {
-      console.error('用法：step-code subagents search <关键词>');
+      console.error('用法：x-code subagents search <关键词>');
       process.exit(1);
     }
     const q = query.toLowerCase();
@@ -1086,7 +1097,7 @@ async function runPrint(prompt: string): Promise<void> {
     // 非交互模式专项指令：明确告知模型「直接执行任务，不要解释命令，不主动激活 skill」
     system: (() => {
       const base = hookContext !== '' ? `${composeSystem(initialWorkMode)}\n\n${hookContext}` : composeSystem(initialWorkMode);
-      return `${base}\n\n# 非交互模式（-p/--print）\n你当前运行在非交互模式，用户通过命令行传入单条指令。行为准则：\n- **直接执行任务**：用户的输入是要做的事，不是要解释的主题。比如「读取 X 文件」就是让你调 read_file 工具，不是让你解释「读取」是什么意思。\n- **不要解释命令**：不要解释 step-code 的命令行参数（如 --model、--yolo），用户已经知道这些。\n- **不要主动激活 skill**：非交互模式下不按任务描述自行路由 skill；只有用户在指令中明确要求使用某个 skill 时才激活。\n- **工具优先**：能用工具完成的任务，直接调工具，不要只给文字描述。\n- **简洁输出**：任务完成后直接给结果，不要铺垫、不要总结过程。`;
+      return `${base}\n\n# 非交互模式（-p/--print）\n你当前运行在非交互模式，用户通过命令行传入单条指令。行为准则：\n- **直接执行任务**：用户的输入是要做的事，不是要解释的主题。比如「读取 X 文件」就是让你调 read_file 工具，不是让你解释「读取」是什么意思。\n- **不要解释命令**：不要解释 x-code 的命令行参数（如 --model、--yolo），用户已经知道这些。\n- **不要主动激活 skill**：非交互模式下不按任务描述自行路由 skill；只有用户在指令中明确要求使用某个 skill 时才激活。\n- **工具优先**：能用工具完成的任务，直接调工具，不要只给文字描述。\n- **简洁输出**：任务完成后直接给结果，不要铺垫、不要总结过程。`;
     })(),
     ctx: subCtx,
     messages: session.messages,
@@ -1179,8 +1190,8 @@ async function runPrint(prompt: string): Promise<void> {
     });
     process.stdout.write(`${JSON.stringify(result)}\n`);
     if (hadError) process.exitCode = 1;
-    // json 模式也打 resume 提示到 stderr（保持可恢复性）
-    process.stderr.write(`${resumeHintText(session.id)}\n`);
+    // json 模式不把 resume 提示写 stderr：sessionId 已在 JSON 里，stderr 留给真正的错误，
+    // 避免 PowerShell 5.1 把 native stderr 包装成 NativeCommandError 污染管道。
     return;
   }
 
@@ -1257,14 +1268,35 @@ if (opts.reflect === true) {
   process.exit(process.exitCode ?? 0);
 } else if (opts.print !== undefined) {
   configureLogger({ mode: 'headless' });
-  // prompt 来源优先级：位置参数 > -p 紧跟值 > stdin。
-  // 位置参数存在时（如 `step-code "prompt" -p` 或 `step-code -p --output-format stream-json "prompt"`），
+  // 机器消费的 JSON 输出下保持 stderr 干净，stdin 来源提示只在 text / 非 JSON 场景写。
+  const jsonMachineOutput = opts.outputFormat === 'json' || opts.outputFormat === 'stream-json';
+  // prompt 来源优先级：--prompt-file > 位置参数 > -p 紧跟值 > stdin。
+  // 位置参数存在时（如 `x-code "prompt" -p` 或 `x-code -p --output-format stream-json "prompt"`），
   // commander 的 `allowExcessArguments` 会把多余的 token 留在 program.args，优先取用。
-  // 旧的 `-p <prompt>` 紧跟形式不变。
-  let prompt = (opts.print as unknown) === true ? '' : (opts.print as string);
-  const positionalPrompt = program.args[0];
-  if (positionalPrompt !== undefined && !['export-debug-zip', 'doctor', 'sessions', 'subagents'].includes(positionalPrompt)) {
-    prompt = positionalPrompt;
+  let prompt = typeof opts.print === 'string' ? opts.print : '';
+  if (opts.promptFile !== undefined) {
+    let raw: string;
+    try {
+      // 去掉可能的 UTF-8 BOM（PowerShell 5.1 的 Out-File/Set-Content utf8 会写 BOM）
+      raw = readFileSync(resolve(cwd, opts.promptFile), 'utf8').replace(/^\uFEFF/, '');
+    } catch (e) {
+      process.stderr.write(`错误：读取 --prompt-file 失败（${opts.promptFile}）：${(e as Error).message}\n`);
+      process.exitCode = 1;
+      await mcpManager.closeAll();
+      process.exit(1);
+    }
+    prompt = raw.trim();
+    if (prompt === '') {
+      process.stderr.write(`错误：--prompt-file 内容为空或全为空白（${opts.promptFile}）。\n`);
+      process.exitCode = 1;
+      await mcpManager.closeAll();
+      process.exit(1);
+    }
+  } else {
+    const positionalPrompt = program.args[0];
+    if (positionalPrompt !== undefined && !['export-debug-zip', 'doctor', 'sessions', 'subagents'].includes(positionalPrompt)) {
+      prompt = positionalPrompt;
+    }
   }
   if (prompt === '') {
     // 从 stdin 读取：可见化来源 + 空内容报错
@@ -1272,7 +1304,7 @@ if (opts.reflect === true) {
     for await (const chunk of process.stdin) chunks.push(chunk);
     const raw = Buffer.concat(chunks).toString('utf8');
     const trimmed = raw.trim();
-    process.stderr.write(`已从 stdin 读取 prompt（${raw.length} 字符）\n`);
+    if (!jsonMachineOutput) process.stderr.write(`已从 stdin 读取 prompt（${raw.length} 字符）\n`);
     if (trimmed === '') {
       process.stderr.write('错误：stdin 为空，未获取到 prompt。请直接传参或通过管道提供非空内容。\n');
       process.exitCode = 1;

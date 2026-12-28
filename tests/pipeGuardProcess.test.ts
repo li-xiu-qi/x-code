@@ -66,6 +66,7 @@ function childEnv(workspace: string, diagDir: string): NodeJS.ProcessEnv {
 function spawnChild(args: string[], env: NodeJS.ProcessEnv, cwd: string): {
   child: ChildProcess;
   closed: Promise<{ code: number | null; signal: NodeJS.Signals | null }>;
+  stdoutText: () => string;
   stderrText: () => string;
 } {
   const child = spawn(process.execPath, [entry, ...args], {
@@ -74,17 +75,18 @@ function spawnChild(args: string[], env: NodeJS.ProcessEnv, cwd: string): {
     stdio: ['pipe', 'pipe', 'pipe'],
     windowsHide: true,
   });
+  let stdout = '';
   let stderr = '';
   // 子进程提前死亡或我们主动销毁父端句柄时，父端这些管道也可能收到 EPIPE：挂空监听防测试进程自身崩掉。
   child.stdin?.on('error', () => {});
   child.stdout?.on('error', () => {});
   child.stderr?.on('error', () => {});
-  child.stdout?.on('data', () => {});
+  child.stdout?.on('data', (chunk: Buffer) => { stdout += chunk.toString('utf8'); });
   child.stderr?.on('data', (chunk: Buffer) => { stderr += chunk.toString('utf8'); });
   const closed = new Promise<{ code: number | null; signal: NodeJS.Signals | null }>((resolve) => {
     child.once('close', (code, signal) => resolve({ code, signal }));
   });
-  return { child, closed, stderrText: () => stderr };
+  return { child, closed, stdoutText: () => stdout, stderrText: () => stderr };
 }
 
 async function stopOwnChild(child: ChildProcess, closed: Promise<unknown>): Promise<void> {
@@ -199,6 +201,66 @@ describe.skipIf(!existsSync(entry))('pipe guard process integration (dist/main.j
       expect(records.some((r) => r.ev === 'prev-ungraceful')).toBe(false);
     } finally {
       await stopOwnChild(child, closed);
+    }
+  }, 30_000);
+
+  it('--prompt-file 隐含 -p 非交互，--output-format json 下 stderr 干净且 JSON 可解析', async () => {
+    const { workspace, diagDir } = makeWorkspace(port);
+    const promptFile = join(workspace, 'prompt.md');
+    writeFileSync(promptFile, '﻿请回复一句话\n', 'utf8');
+    const { child, closed, stdoutText, stderrText } = spawnChild(
+      ['--prompt-file', promptFile, '--output-format', 'json', '--no-skills', '--no-agents-md'],
+      childEnv(workspace, diagDir),
+      workspace,
+    );
+    try {
+      child.stdin!.end();
+      const result = await closed;
+      expect(result.code).toBe(0);
+      const parsed = JSON.parse(stdoutText()) as { sessionId?: string; text?: string };
+      expect(parsed.sessionId).toBeTruthy();
+      expect(parsed.text).toContain('fixture answer');
+      expect(stderrText()).toBe('');
+    } finally {
+      await stopOwnChild(child, closed);
+    }
+  }, 30_000);
+
+  it('无值 -p 从 stdin 读 prompt 时，json / stream-json 输出均不写 resume/stdin 提示到 stderr', async () => {
+    const { workspace, diagDir } = makeWorkspace(port);
+    for (const fmt of ['json', 'stream-json']) {
+      const { child, closed, stdoutText, stderrText } = spawnChild(
+        ['-p', '--output-format', fmt, '--no-skills', '--no-agents-md'],
+        childEnv(workspace, diagDir),
+        workspace,
+      );
+      child.stdin!.end('来自 stdin 的指令');
+      const result = await closed;
+      expect(result.code).toBe(0);
+      expect(stdoutText()).toContain('fixture answer');
+      expect(stderrText()).toBe('');
+    }
+  }, 30_000);
+
+  it('--prompt-file 与 -p（带值或无值）互斥，文件不存在或全空白时报错非零退出', async () => {
+    const { workspace, diagDir } = makeWorkspace(port);
+    const promptFile = join(workspace, 'p.txt');
+    writeFileSync(promptFile, '有效提示词', 'utf8');
+    const emptyFile = join(workspace, 'empty.txt');
+    writeFileSync(emptyFile, '  \n\t ', 'utf8');
+    const env = childEnv(workspace, diagDir);
+    const cases: Array<{ args: string[]; match: string }> = [
+      { args: ['--prompt-file', promptFile, '-p', '另一个提示词'], match: '不能与 -p' },
+      { args: ['--prompt-file', promptFile, '-p'], match: '不能与 -p' },
+      { args: ['--prompt-file', join(workspace, 'not-exist.txt')], match: '读取 --prompt-file 失败' },
+      { args: ['--prompt-file', emptyFile], match: '内容为空或全为空白' },
+    ];
+    for (const c of cases) {
+      const { child, closed, stderrText } = spawnChild(c.args, env, workspace);
+      child.stdin!.end();
+      const result = await closed;
+      expect(result.code).not.toBe(0);
+      expect(stderrText()).toContain(c.match);
     }
   }, 30_000);
 });
